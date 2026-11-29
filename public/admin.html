@@ -2,115 +2,160 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Moneyium - Admin Panel</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Moneyium admin</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        :root { --bg: #1a1a1a; --card: #2b211b; --primary: #f9a825; --text: #e0e0e0; --border: #4a3b32; --danger: #d32f2f; }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', sans-serif; }
-        body { background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; background-image: url('https://www.transparenttextures.com/patterns/dark-matter.png'); }
-        .sidebar { width: 250px; background: var(--card); border-right: 1px solid var(--border); padding: 20px; display: flex; flex-direction: column;}
-        .sidebar h2 { color: var(--primary); margin-bottom: 20px; font-weight: 400; }
-        .nav-item { padding: 12px; color: #ccc; cursor: pointer; border-radius: 5px; margin-bottom: 5px; border: 1px solid transparent; transition: 0.2s;}
-        .nav-item:hover, .nav-item.active { background: rgba(249, 168, 37, 0.1); color: var(--primary); border-color: var(--border); }
-        .nav-item i { margin-right: 10px; width: 20px;}
-        .back-btn { margin-top: auto; padding: 12px; background: #333; color: white; text-align: center; text-decoration: none; border-radius: 5px; display: block; font-weight: bold; border: 1px solid var(--border);}
-        .content { flex: 1; padding: 40px; overflow-y: auto; }
-        .page-header { margin-bottom: 20px; border-bottom: 1px solid var(--border); padding-bottom: 10px; color: var(--primary); font-size: 24px; font-weight: 400;}
-        table { width: 100%; border-collapse: collapse; margin-top: 10px; background: rgba(0,0,0,0.2); border: 1px solid var(--border);}
-        th, td { padding: 15px; text-align: left; border-bottom: 1px solid var(--border); }
-        th { color: var(--primary); font-weight: 600; border-bottom: 2px solid var(--border);}
-        tr:hover { background: rgba(255,255,255,0.02); }
-        input, select, textarea { padding: 10px; background: #111; border: 1px solid var(--border); color: white; border-radius: 5px; outline: none; width: 100%;}
-        button { padding: 8px 15px; background: var(--primary); color: black; font-weight: bold; cursor: pointer; border: none; border-radius: 4px; font-size: 13px; transition: 0.2s;}
-        button:hover { filter: brightness(0.8); }
-        button.outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
-        button.outline:hover { background: var(--border); }
-        .badge { background: #333; padding: 3px 8px; border-radius: 12px; font-size: 11px; border: 1px solid var(--border);}
-        .badge.green { background: rgba(46, 125, 50, 0.2); color: #4caf50; border-color: #4caf50;}
-        .badge.red { background: rgba(211, 47, 47, 0.2); color: #f44336; border-color: #f44336;}
-        a.item-link { color: var(--primary); text-decoration: none; border-bottom: 1px dashed var(--primary); }
-        a.item-link:hover { color: white; border-bottom: 1px solid white; }
+        :root {
+            --bg-0: #0f0f10; --bg: #141415; --card: #19191b; --raised: #232325;
+            --line: rgba(237, 237, 237, 0.08); --line-strong: rgba(237, 237, 237, 0.14);
+            --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
+            --primary: #f9a825; --primary-ink: #1a1206; --pos: #4cc38a; --neg: #e5484d;
+            --ease: cubic-bezier(0.22, 1, 0.36, 1);
+            --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { color-scheme: dark; }
+        body { font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; }
+        button, input, select, textarea { font: inherit; color: inherit; }
+        :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+        .sidebar { width: 240px; flex-shrink: 0; background: var(--bg-0); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; }
+        .sidebar h2 { font-size: 16px; font-weight: 600; padding: 0 10px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+        .sidebar h2::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
+        .sidebar h2 span { color: var(--text-3); font-weight: 400; }
+        .nav-item { height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 10px; color: var(--text-2); font-weight: 500; border-radius: 8px; cursor: pointer; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .nav-item:hover { color: var(--text); background: var(--card); }
+        .nav-item.active { color: var(--text); background: var(--raised); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+        .nav-item i { width: 16px; text-align: center; font-size: 14px; color: var(--text-3); }
+        .nav-item.active i { color: var(--primary); }
+        .back-btn { margin-top: auto; height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 10px; color: var(--text-2); text-decoration: none; border-radius: 8px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .back-btn:hover { color: var(--text); background: var(--card); }
+        .back-btn i { width: 16px; text-align: center; color: var(--text-3); }
+
+        .content { flex: 1; padding: 32px; overflow-y: auto; }
+        .content > div { max-width: 1280px; }
+        .page-header { font-size: 24px; line-height: 32px; font-weight: 500; margin-bottom: 24px; }
+
+        .table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 0 16px; height: 44px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        th { color: var(--text-3); font-size: 12px; font-weight: 400; height: 36px; }
+        tbody tr:last-child td { border-bottom: none; }
+        tbody tr { transition: background-color 150ms var(--ease); }
+        tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
+        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+        td.id { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+        td.pos { color: var(--pos); }
+        td.neg { color: var(--neg); }
+        .actions { display: flex; gap: 4px; }
+
+        .form { display: flex; flex-direction: column; gap: 12px; max-width: 480px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+        .form .row { display: flex; gap: 12px; }
+        .form .row > * { flex: 1; min-width: 0; }
+        input, select, textarea { width: 100%; height: 36px; padding: 0 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; color: var(--text); outline: none; transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease); }
+        textarea { height: auto; padding: 8px 12px; resize: vertical; }
+        input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(249, 168, 37, 0.18); }
+        ::placeholder { color: var(--text-3); }
+
+        button { height: 32px; padding: 0 12px; background: var(--primary); color: var(--primary-ink); font-weight: 500; border: 1px solid transparent; border-radius: 8px; cursor: pointer; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24); transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease); }
+        button:hover { background: #ffb938; }
+        button:active { transform: scale(0.98); }
+        button.outline { background: var(--raised); color: var(--text); border-color: var(--line); box-shadow: none; }
+        button.outline:hover { background: #2c2c2f; border-color: var(--line-strong); }
+        .form button { height: 36px; align-self: flex-start; padding: 0 16px; }
+        .search-row { display: flex; gap: 8px; max-width: 360px; margin-bottom: 16px; }
+        .search-row button { height: 36px; }
+
+        .badge { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; margin-right: 12px; }
+        .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
+        .badge.green::before { background: var(--pos); }
+        .badge.red { color: var(--text-3); }
+        .status { margin-top: 12px; color: var(--text-2); }
+        a.item-link { color: var(--text); font-family: var(--mono); font-size: 12px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+        a.item-link:hover { text-decoration-color: var(--primary); }
         .hidden { display: none !important; }
+        @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
     </style>
 </head>
 <body>
     <div class="sidebar">
-        <h2>Management</h2>
+        <h2>Moneyium <span>admin</span></h2>
         <div class="nav-item" id="nav-users" onclick="navigateTo('users')"><i class="fa-solid fa-users"></i> Users</div>
-        <div class="nav-item" id="nav-assets" onclick="navigateTo('assets')"><i class="fa-solid fa-cloud-arrow-up"></i> Asset Upload</div>
-        <div class="nav-item" id="nav-catalog" onclick="navigateTo('catalog')"><i class="fa-solid fa-store"></i> Manage Catalog</div>
-        <div class="nav-item" id="nav-games" onclick="navigateTo('games')"><i class="fa-solid fa-gamepad"></i> Manage Games</div>
+        <div class="nav-item" id="nav-assets" onclick="navigateTo('assets')"><i class="fa-solid fa-cloud-arrow-up"></i> Upload item</div>
+        <div class="nav-item" id="nav-catalog" onclick="navigateTo('catalog')"><i class="fa-solid fa-store"></i> Catalog</div>
+        <div class="nav-item" id="nav-games" onclick="navigateTo('games')"><i class="fa-solid fa-gamepad"></i> Games</div>
         <div class="nav-item" id="nav-transactions" onclick="navigateTo('transactions')"><i class="fa-solid fa-receipt"></i> Transactions</div>
-        <a href="/" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Back to Site</a>
+        <a href="/" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Back to site</a>
     </div>
 
     <div class="content">
         <div id="tab-users">
-            <div class="page-header">User Summary</div>
-            <table>
-                <thead><tr><th>ID</th><th>Username</th><th>Robux</th><th>Tix</th><th>Permissions</th><th>Actions</th></tr></thead>
+            <div class="page-header">Users</div>
+            <div class="table-wrap"><table>
+                <thead><tr><th>ID</th><th>Username</th><th class="num">Robux</th><th class="num">Tix</th><th>Permissions</th><th>Actions</th></tr></thead>
                 <tbody id="users-list"></tbody>
-            </table>
+            </table></div>
         </div>
 
         <div id="tab-assets" class="hidden">
-            <div class="page-header">Upload Item to Catalog</div>
-            <div style="display: flex; flex-direction: column; gap: 15px; max-width: 500px; margin-top: 20px;">
-                <input type="text" id="assetId" placeholder="Roblox Asset ID (e.g. 1365767)">
-                <input type="text" id="customName" placeholder="Custom Display Name (Optional)">
-                <textarea id="description" placeholder="Item Description" rows="3"></textarea>
-                <div style="display: flex; gap: 15px;">
-                    <input type="number" id="price" placeholder="Price in R$" value="50" style="flex: 1;">
-                    <select id="category" style="flex: 1;">
+            <div class="page-header">Upload item</div>
+            <div class="form">
+                <input type="text" id="assetId" placeholder="Roblox asset ID, like 1365767" aria-label="Roblox asset ID">
+                <input type="text" id="customName" placeholder="Display name (optional)" aria-label="Display name">
+                <textarea id="description" placeholder="Description" aria-label="Description" rows="3"></textarea>
+                <div class="row">
+                    <input type="number" id="price" placeholder="Price in R$" aria-label="Price in Robux" value="50">
+                    <select id="category" aria-label="Category">
                         <option value="Hats">Hats</option><option value="Faces">Faces</option><option value="Gears">Gears</option><option value="Hair">Hair</option><option value="Shirts">Shirts</option><option value="Pants">Pants</option><option value="Packages">Packages</option>
                     </select>
                 </div>
-                <div style="display: flex; gap: 15px;">
-                    <select id="itemType" style="flex: 1;">
-                        <option value="None">Normal Item</option><option value="Limited">Limited</option><option value="LimitedU">Limited U</option>
+                <div class="row">
+                    <select id="itemType" aria-label="Item type">
+                        <option value="None">Normal item</option><option value="Limited">Limited</option><option value="LimitedU">Limited U</option>
                     </select>
-                    <input type="number" id="copies" placeholder="Copies (If Limited)" value="10" style="flex: 1;">
+                    <input type="number" id="copies" placeholder="Copies, if limited" aria-label="Copies" value="10">
                 </div>
-                <button onclick="uploadItem()" style="padding: 15px;">Upload Item</button>
+                <button onclick="uploadItem()">Upload item</button>
             </div>
-            <p id="upload-status" style="margin-top: 10px; color: var(--primary);"></p>
+            <p id="upload-status" class="status" role="status"></p>
         </div>
 
         <div id="tab-catalog" class="hidden">
-            <div class="page-header">Manage Catalog</div>
-            <table>
-                <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Type</th><th>Copies</th><th>Price</th></tr></thead>
+            <div class="page-header">Catalog</div>
+            <div class="table-wrap"><table>
+                <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Type</th><th class="num">Copies left</th><th class="num">Price</th></tr></thead>
                 <tbody id="catalog-list"></tbody>
-            </table>
+            </table></div>
         </div>
 
-        <!-- NEW GAMES TAB -->
         <div id="tab-games" class="hidden">
-            <div class="page-header">Upload Game</div>
-            <div style="display: flex; flex-direction: column; gap: 15px; max-width: 500px; margin-top: 20px;">
-                <input type="text" id="gameName" placeholder="Game Name">
-                <textarea id="gameDesc" placeholder="Game Description" rows="3"></textarea>
-                <input type="text" id="gameThumb" placeholder="Thumbnail Image URL">
-                <input type="text" id="gameUrl" placeholder="Game File URL (.rbxl link)">
-                <button onclick="uploadGame()" style="padding: 15px;">Upload Game</button>
+            <div class="page-header">Upload game</div>
+            <div class="form">
+                <input type="text" id="gameName" placeholder="Game name" aria-label="Game name">
+                <textarea id="gameDesc" placeholder="Description" aria-label="Description" rows="3"></textarea>
+                <input type="text" id="gameThumb" placeholder="Thumbnail URL" aria-label="Thumbnail URL">
+                <input type="text" id="gameUrl" placeholder="Game file URL (.rbxl)" aria-label="Game file URL">
+                <button onclick="uploadGame()">Upload game</button>
             </div>
-            <p id="game-status" style="margin-top: 10px; color: var(--primary);"></p>
+            <p id="game-status" class="status" role="status"></p>
         </div>
 
         <div id="tab-transactions" class="hidden">
-            <div class="page-header">Transaction History</div>
-            <div style="margin-bottom: 15px; display: flex; gap: 10px; align-items: center;">
-                <input type="number" id="tx-user-id" placeholder="Enter User ID...">
+            <div class="page-header">Transactions</div>
+            <div class="search-row">
+                <input type="number" id="tx-user-id" placeholder="User ID" aria-label="User ID" onkeydown="if (event.key === 'Enter') loadTransactionsForUser(this.value)">
                 <button onclick="loadTransactionsForUser(document.getElementById('tx-user-id').value)">Search</button>
             </div>
-            <table>
-                <thead><tr><th>Date / Time</th><th>Type</th><th>Amount</th><th>Site Item ID</th></tr></thead>
+            <div class="table-wrap"><table>
+                <thead><tr><th>Date</th><th>Type</th><th class="num">Amount</th><th>Item</th></tr></thead>
                 <tbody id="transactions-list"></tbody>
-            </table>
+            </table></div>
         </div>
     </div>
 
     <script>
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         window.onpopstate = handleRouting;
         function navigateTo(tab) { history.pushState({}, '', `/admin.html?tab=${tab}`); handleRouting(); }
 
@@ -142,20 +187,20 @@
             const users = await res.json();
             document.getElementById('users-list').innerHTML = users.map(u => `
                 <tr>
-                    <td>${u.id}</td><td>${u.username}</td>
-                    <td style="color: #4caf50;">${u.robux}</td>
-                    <td style="color: var(--primary);">${u.tix}</td>
+                    <td class="id">${u.id}</td><td>${esc(u.username)}</td>
+                    <td class="num">${Number(u.robux).toLocaleString()}</td>
+                    <td class="num">${Number(u.tix).toLocaleString()}</td>
                     <td>
-                        <span class="badge ${u.is_admin ? 'green' : 'red'}">Admin: ${u.is_admin ? 'Yes' : 'No'}</span>
-                        <span class="badge ${u.can_upload ? 'green' : 'red'}">Upload: ${u.can_upload ? 'Yes' : 'No'}</span>
+                        <span class="badge ${u.is_admin ? 'green' : 'red'}">Admin</span>
+                        <span class="badge ${u.can_upload ? 'green' : 'red'}">Upload</span>
                     </td>
-                    <td>
+                    <td><div class="actions">
                         <button class="outline" onclick="giveCurrency(${u.id}, 'robux')">Give R$</button>
                         <button class="outline" onclick="giveCurrency(${u.id}, 'tix')">Give Tix</button>
-                        <button onclick="viewTransactions(${u.id})">Transactions</button>
-                        <button class="outline" onclick="togglePerm(${u.id}, 'is_admin')">Toggle Admin</button>
-                        <button class="outline" onclick="togglePerm(${u.id}, 'can_upload')">Toggle Upload</button>
-                    </td>
+                        <button class="outline" onclick="viewTransactions(${u.id})">Transactions</button>
+                        <button class="outline" onclick="togglePerm(${u.id}, 'is_admin')">${u.is_admin ? 'Remove admin' : 'Make admin'}</button>
+                        <button class="outline" onclick="togglePerm(${u.id}, 'can_upload')">${u.can_upload ? 'Revoke upload' : 'Allow upload'}</button>
+                    </div></td>
                 </tr>
             `).join('');
         }
@@ -169,7 +214,7 @@
             const amount = prompt(`How much ${currency} do you want to give to User ${userId}?`);
             if (!amount || isNaN(amount)) return;
             const res = await fetch('/api/admin/give-currency', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ userId, currency, amount: parseInt(amount) }) });
-            if (res.ok) { alert("Currency given!"); loadUsers(); }
+            if (res.ok) loadUsers(); else alert("Could not give currency");
         }
 
         function viewTransactions(userId) { navigateTo(`transactions&user=${userId}`); }
@@ -179,16 +224,16 @@
             const res = await fetch(`/api/admin/transactions/${userId}`);
             const txs = await res.json();
             
-            document.getElementById('transactions-list').innerHTML = txs.length === 0 ? '<tr><td colspan="4">No transactions found.</td></tr>' : txs.map(tx => {
+            document.getElementById('transactions-list').innerHTML = txs.length === 0 ? '<tr><td colspan="4" style="color: var(--text-3);">No transactions</td></tr>' : txs.map(tx => {
                 let itemDisplay = tx.site_item_id;
                 if (tx.site_item_id !== 'N/A') {
-                    itemDisplay = `<a href="http://localhost:3000/catalog/${tx.site_item_id}/item" target="_blank" class="item-link">#${tx.site_item_id}</a>`;
+                    itemDisplay = `<a href="/catalog/${encodeURIComponent(tx.site_item_id)}/item" target="_blank" class="item-link">#${esc(tx.site_item_id)}</a>`;
                 }
                 return `
                 <tr>
                     <td>${new Date(tx.timestamp).toLocaleString()}</td>
-                    <td>${tx.type}</td>
-                    <td style="color: ${tx.amount > 0 ? '#4caf50' : '#f44336'};">${tx.amount > 0 ? '+' : ''}${tx.amount}</td>
+                    <td>${esc(tx.type)}</td>
+                    <td class="num ${tx.amount > 0 ? 'pos' : tx.amount < 0 ? 'neg' : ''}">${tx.amount > 0 ? '+' : ''}${Number(tx.amount).toLocaleString()}</td>
                     <td>${itemDisplay}</td>
                 </tr>
             `}).join('');
@@ -205,7 +250,7 @@
 
             const res = await fetch('/api/admin/upload-item', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ assetId, custom_name, description, price, category, item_type, copies }) });
             const data = await res.json();
-            if (data.success) document.getElementById('upload-status').innerText = "Item uploaded successfully!";
+            if (data.success) document.getElementById('upload-status').innerText = "Item uploaded";
             else document.getElementById('upload-status').innerText = "Error: " + data.error;
         }
 
@@ -217,7 +262,7 @@
 
             const res = await fetch('/api/admin/upload-game', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ name, description, thumbnail, game_url }) });
             const data = await res.json();
-            if (data.success) document.getElementById('game-status').innerText = "Game uploaded successfully!";
+            if (data.success) document.getElementById('game-status').innerText = "Game uploaded";
             else document.getElementById('game-status').innerText = "Error: " + data.error;
         }
 
@@ -225,7 +270,7 @@
             const res = await fetch('/api/admin/catalog');
             const catalog = await res.json();
             document.getElementById('catalog-list').innerHTML = catalog.map(i => `
-                <tr><td>${i.id}</td><td>${i.custom_name}</td><td>${i.category}</td><td>${i.item_type}</td><td>${i.copies_left}</td><td style="color: #4caf50;">R$ ${i.price}</td></tr>
+                <tr><td class="id">${i.id}</td><td>${esc(i.custom_name)}</td><td>${esc(i.category)}</td><td>${i.item_type === 'None' ? 'Normal' : esc(i.item_type)}</td><td class="num">${Number(i.copies_left).toLocaleString()}</td><td class="num">R$ ${Number(i.price).toLocaleString()}</td></tr>
             `).join('');
         }
 

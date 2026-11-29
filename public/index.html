@@ -2,325 +2,403 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Moneyium</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        :root { 
-            --bg: #1a1512; 
-            --bg-image: url('https://www.transparenttextures.com/patterns/dark-matter.png'); 
-            --sidebar: #110e0c; 
-            --card: #221a16; 
-            --primary: #f9a825; 
-            --text: #e0e0e0; 
-            --border: #3e2f26; 
-            --modal-bg: #2b211c; 
-            --btn-orange: #e67e22; 
-            --verified: #3b82f6; 
+        /* Design tokens. Neutral graphite chrome, gold reserved for actions, selection and money. */
+        :root {
+            --bg-0: #0f0f10;
+            --bg: #141415;
+            --card: #19191b;
+            --raised: #232325;
+            --line: rgba(237, 237, 237, 0.08);
+            --line-strong: rgba(237, 237, 237, 0.14);
+            --text: #ededed;
+            --text-2: #a1a1a6;
+            --text-3: #85858b;
+            --primary: #f9a825;
+            --primary-ink: #1a1206;
+            --pos: #4cc38a;
+            --neg: #e5484d;
+            --verified: #4f8ff7;
+            --ease: cubic-bezier(0.22, 1, 0.36, 1);
+            --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+            /* legacy names still used in templates */
+            --border: var(--line-strong);
+            --sidebar: var(--bg-0);
+            --modal-bg: var(--card);
         }
-        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-        body { background-color: var(--bg); background-image: var(--bg-image); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
-        
-        .top-red-bar { background: #b71c1c; text-align: center; padding: 8px; font-size: 13px; font-weight: bold; color: white; z-index: 10; }
-        
-        .top-nav { background: var(--sidebar); padding: 10px 20px; display: flex; align-items: center; border-bottom: 2px solid var(--border); z-index: 10; gap: 20px;}
-        .logo { font-size: 24px; font-weight: 900; color: var(--primary); text-decoration: none;}
-        .nav-links a { color: var(--primary); text-decoration: none; font-weight: bold; font-size: 14px; margin-right: 15px;}
-        .search-bar { flex: 1; max-width: 400px; background: #000; border: 1px solid var(--border); border-radius: 20px; padding: 6px 15px; display: flex; align-items: center; color: #888; }
-        .search-bar input { background: none; border: none; color: white; outline: none; margin-left: 10px; width: 100%;}
-        
-        .user-stats { display: flex; gap: 15px; font-size: 13px; font-weight: bold; margin-left: auto; align-items: center;}
-        
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { color-scheme: dark; }
+        body { font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; }
+        h1, h2, h3, h4, h5 { font-weight: 500; }
+        a { color: inherit; }
+        button, input, textarea, select { font: inherit; color: inherit; }
+        button { cursor: pointer; }
+        :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+        input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(249, 168, 37, 0.18); }
+        .num, .serial { font-variant-numeric: tabular-nums; }
+
+        /* Shared controls */
+        .field, .post-box textarea, .auth-box input, .bio-edit-box input, .profile-bio-edit input, .search-bar {
+            background: var(--raised); border: 1px solid var(--line); border-radius: 8px; color: var(--text);
+            transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
+        }
+        .field { width: 100%; height: 36px; padding: 0 12px; }
+        .field-label { display: block; color: var(--text-2); font-size: 13px; margin: 16px 0 8px; }
+        .field-label:first-child { margin-top: 0; }
+        ::placeholder { color: var(--text-3); }
+
+        .btn-primary, .post-btn, .buy-btn, .auth-box button, .bio-edit-box button, .profile-bio-edit button {
+            height: 36px; padding: 0 16px; border: 0; border-radius: 8px; font-weight: 500;
+            background: var(--primary); color: var(--primary-ink);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+            transition: background-color 150ms var(--ease), transform 120ms var(--ease);
+        }
+        .btn-primary:hover, .post-btn:hover, .buy-btn:hover, .auth-box button:hover, .bio-edit-box button:hover, .profile-bio-edit button:hover { background: #ffb938; }
+        .btn-cancel, .trade-btn, .legal-close, .btn-secondary {
+            height: 36px; padding: 0 16px; border-radius: 8px; font-weight: 500;
+            background: var(--raised); color: var(--text); border: 1px solid var(--line);
+            transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+        }
+        .btn-cancel:hover, .trade-btn:hover, .legal-close:hover, .btn-secondary:hover { background: #2c2c2f; border-color: var(--line-strong); }
+        button:active:not(:disabled) { transform: scale(0.98); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+        .page-title { width: 100%; max-width: 1120px; font-size: 24px; line-height: 32px; color: var(--text); margin-bottom: 24px; }
+        .empty { color: var(--text-3); }
+        .serial { font-family: var(--mono); font-size: 12px; line-height: 20px; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 6px; display: inline-block; }
+
+        /* Top */
+        .top-red-bar { background: var(--bg-0); border-bottom: 1px solid var(--line); text-align: center; padding: 6px 16px; font-size: 12px; color: var(--text-2); }
+        .top-red-bar::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--neg); margin-right: 8px; vertical-align: 1px; }
+        .top-nav { height: 56px; background: var(--bg-0); padding: 0 24px; display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 24px; }
+        .logo { font-size: 17px; font-weight: 600; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 8px; width: 216px; }
+        .logo::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
+        .nav-links { display: flex; gap: 4px; }
+        .nav-links a { color: var(--text-2); text-decoration: none; font-weight: 500; padding: 6px 10px; border-radius: 6px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .nav-links a:hover { color: var(--text); background: var(--raised); }
+        .search-bar { flex: 1; max-width: 400px; height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--text-3); }
+        .search-bar:focus-within { border-color: var(--primary); }
+        .search-bar input { background: none; border: none; color: var(--text); outline: none; width: 100%; }
+        .user-stats { display: flex; gap: 16px; margin-left: auto; align-items: center; font-variant-numeric: tabular-nums; color: var(--text); }
+        .user-stats i { color: var(--text-3); margin-right: 4px; }
+        .user-stats .stat-robux i { color: var(--primary); }
+        .icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--text-3); transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .icon-btn:hover { color: var(--text); background: var(--raised); }
+        .icon-btn i { margin: 0; color: inherit; }
+
         .layout { display: flex; flex: 1; overflow: hidden; }
-        
-        /* SIDEBAR */
-        .sidebar { width: 220px; background: var(--sidebar); border-right: 2px solid var(--border); padding-top: 15px; overflow-y: auto; display: flex; flex-direction: column;}
-        .nav-item { padding: 12px 20px; color: var(--primary); font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 15px; text-decoration: none; font-weight: bold; transition: 0.2s; border-left: 3px solid transparent;}
-        .nav-item:hover { background: #221a16; border-left-color: var(--primary); }
-        .nav-item i { width: 20px; text-align: center; font-size: 16px; }
-        
-        .category-header { padding: 15px 20px 5px 20px; color: #888; font-weight: bold; font-size: 12px; border-top: 1px solid var(--border); margin-top: 10px; text-transform: uppercase; letter-spacing: 1px;}
-        .cat-item { padding: 6px 20px; color: #bcaaa4; font-size: 14px; cursor: pointer; }
-        .cat-item:hover { color: white; }
-        .cat-item.active { color: var(--primary); font-weight: bold; }
-        
-        .content { flex: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
 
-        /* HOME PAGE LAYOUT */
-        .home-wrapper { display: flex; gap: 20px; width: 100%; max-width: 1000px; margin-top: 20px;}
-        .feed-column { flex: 2; display: flex; flex-direction: column; gap: 15px;}
-        .feed-card { background: var(--card); border: 1px solid var(--border); padding: 20px; }
-        .feed-header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 15px;}
-        .feed-title { color: var(--primary); font-size: 18px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px;}
-        
-        .post-box { display: flex; flex-direction: column; gap: 10px; }
-        .post-box textarea { width: 100%; height: 80px; background: #110e0c; border: 1px solid var(--border); color: white; padding: 10px; resize: none; outline: none;}
-        .post-btn { align-self: flex-end; padding: 8px 20px; background: var(--primary); color: black; font-weight: bold; border: none; cursor: pointer;}
-        
-        .post { border-bottom: 1px solid var(--border); padding-bottom: 15px; margin-bottom: 15px;}
-        .post:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0;}
-        .post-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 10px;}
-        .post-avatar { width: 40px; height: 40px; background: #333; border: 1px solid var(--border);}
-        .post-author { color: var(--primary); font-weight: bold; font-size: 15px;}
-        .post-time { color: #666; font-size: 12px;}
-        .post-text { color: #ccc; font-size: 14px; line-height: 1.5; margin-bottom: 10px;}
-        
-        .post-attachment { background: #110e0c; border: 1px solid var(--border); padding: 10px; display: flex; align-items: center; gap: 15px;}
-        .post-attachment img { width: 50px; height: 50px; object-fit: contain; background: #222;}
-        .attachment-info h5 { color: var(--primary); font-size: 14px; margin-bottom: 3px;}
-        .attachment-info p { color: #666; font-size: 12px;}
+        /* Sidebar */
+        .sidebar { width: 240px; flex-shrink: 0; background: var(--bg-0); border-right: 1px solid var(--line); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+        .nav-item { height: 36px; padding: 0 10px; color: var(--text-2); cursor: pointer; display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 500; border-radius: 8px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .nav-item:hover { color: var(--text); background: var(--card); }
+        .nav-item.active { color: var(--text); background: var(--raised); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+        .nav-item.active i { color: var(--primary); }
+        .nav-item i { width: 16px; text-align: center; font-size: 14px; color: var(--text-3); }
+        .category-header { padding: 24px 10px 8px; color: var(--text-3); font-size: 12px; }
+        .cat-item { height: 32px; display: flex; align-items: center; padding: 0 10px 0 36px; color: var(--text-2); border-radius: 8px; cursor: pointer; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .cat-item:hover { color: var(--text); background: var(--card); }
+        .cat-item.active { color: var(--text); background: var(--raised); }
 
-        /* RIGHT SIDEBAR */
-        .right-column { flex: 1; display: flex; flex-direction: column; gap: 15px;}
-        .side-card { background: var(--card); border: 1px solid var(--border); padding: 20px;}
-        .side-header { color: var(--primary); font-size: 16px; font-weight: bold; text-transform: uppercase; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 15px; display: flex; justify-content: space-between;}
-        .side-header span { color: #666; font-size: 11px; cursor: pointer;}
-        
-        .event-item { display: flex; gap: 15px; margin-bottom: 15px;}
-        .event-date { background: #110e0c; border: 1px solid var(--primary); padding: 5px 10px; text-align: center; min-width: 50px;}
-        .event-date h4 { color: var(--primary); font-size: 18px; margin: 0;}
-        .event-date p { color: #888; font-size: 10px; text-transform: uppercase;}
-        .event-info h5 { color: var(--primary); font-size: 14px; margin-bottom: 3px;}
-        .event-info p { color: #888; font-size: 12px;}
+        .content { flex: 1; padding: 32px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
 
-        .friend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 12px;}
-        .friend-avatar { width: 32px; height: 32px; background: #333; border: 1px solid var(--border); display: flex; justify-content: center; align-items: center; color: #888;}
-        .friend-info h5 { color: var(--primary); font-size: 13px;}
-        .friend-info p { color: #666; font-size: 11px;}
+        /* Home */
+        .home-wrapper { display: flex; gap: 24px; width: 100%; max-width: 1120px; align-items: flex-start; }
+        .feed-column { flex: 2; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+        .feed-card, .side-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+        .feed-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .feed-title { font-size: 16px; font-weight: 500; }
+        .post-box { display: flex; flex-direction: column; gap: 12px; }
+        .post-box textarea { width: 100%; height: 88px; padding: 10px 12px; resize: none; outline: none; }
+        .post-btn { align-self: flex-end; }
+        .post { border-bottom: 1px solid var(--line); padding-bottom: 16px; margin-bottom: 16px; }
+        .post:last-child { border-bottom: none; margin-bottom: 0; padding-bottom: 0; }
+        .post-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+        .post-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-2); font-weight: 500; }
+        .post-author { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+        .post-time { color: var(--text-3); font-size: 12px; line-height: 16px; }
+        .post-text { color: var(--text); line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .post-attachment { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+        .post-attachment img { width: 48px; height: 48px; object-fit: contain; border-radius: 4px; background: var(--bg); }
+        .attachment-info h5 { font-size: 14px; margin-bottom: 4px; }
+        .attachment-info p { color: var(--text-3); font-size: 12px; }
 
-        /* ABOUT PAGE */
-        .about-container { width: 100%; max-width: 800px; margin-top: 30px; background: var(--card); border: 1px solid var(--border); padding: 40px; }
-        .about-title { color: var(--primary); font-size: 28px; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 2px solid var(--border); padding-bottom: 15px;}
-        .about-text { color: #ccc; font-size: 16px; line-height: 1.8; margin-bottom: 20px;}
-        .about-text strong { color: var(--primary); }
+        .right-column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+        .side-header { font-size: 14px; font-weight: 500; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: baseline; }
+        .side-header span { color: var(--text-3); font-size: 12px; font-weight: 400; cursor: pointer; }
+        .side-header span:hover { color: var(--text); }
+        .event-item, .friend-item { display: flex; align-items: center; gap: 12px; }
+        .event-item + .event-item, .friend-item + .friend-item { margin-top: 12px; }
+        .event-date { width: 44px; height: 44px; border: 1px solid var(--line-strong); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
+        .event-date h4 { font-size: 16px; line-height: 18px; font-variant-numeric: tabular-nums; }
+        .event-date p { color: var(--text-3); font-size: 11px; line-height: 14px; }
+        .event-info h5, .friend-info h5 { font-size: 14px; }
+        .event-info p, .friend-info p { color: var(--text-3); font-size: 12px; line-height: 16px; }
+        .friend-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-3); font-size: 12px; }
+        .blog-item + .blog-item { margin-top: 12px; }
+        .blog-item small { color: var(--text-3); font-size: 12px; display: block; }
+        .blog-item div { font-weight: 500; margin: 2px 0; }
 
-        @media (max-width: 640px) {
-            .top-nav { flex-wrap: wrap; gap: 10px 14px; padding: 10px 14px; }
-            .logo { font-size: 20px; }
-            .nav-links { order: 3; }
-            .nav-links a { margin-right: 12px; font-size: 13px; }
+        /* About */
+        .about-container { width: 100%; max-width: 720px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 40px; }
+        .about-title { font-size: 28px; line-height: 36px; margin-bottom: 24px; }
+        .about-text { color: var(--text-2); font-size: 15px; line-height: 26px; margin-bottom: 16px; }
+        .about-text strong { color: var(--text); font-weight: 500; }
+        .about-sign { color: var(--text); text-align: right; margin-top: 32px; }
+
+        @media (max-width: 760px) {
+            .top-nav { height: auto; flex-wrap: wrap; gap: 8px 16px; padding: 12px 16px; }
+            .logo { width: auto; }
             .search-bar { order: 4; flex: 1 1 100%; max-width: none; }
-            .user-stats { gap: 10px; font-size: 12px; }
+            .sidebar { display: none; }
+            .content { padding: 16px; }
+            .home-wrapper { flex-direction: column; }
+            .right-column, .feed-column { width: 100%; }
         }
 
-        /* ---------- Classic profile page (no paper doll / no slot grid) ---------- */
-        .classic-profile { width: 100%; max-width: 1060px; display: flex; flex-direction: column; gap: 14px; margin-top: 10px; }
-        .profile-hero { display: flex; align-items: flex-start; gap: 22px; padding: 22px; background: var(--card); border: 1px solid var(--border); }
-        .profile-avatar {
-            width: 118px; height: 118px; flex-shrink: 0;
-            display: flex; align-items: center; justify-content: center;
-            border-radius: 50% !important; overflow: hidden;
-            background: linear-gradient(135deg, #ffd166 0%, #f9a825 55%, #e08a12 100%);
-            border: 3px solid var(--border);
-            color: #1a120d; font-size: 44px; font-weight: 900; line-height: 1;
-            text-transform: uppercase; user-select: none;
-            box-shadow: 0 10px 22px -12px rgba(0, 0, 0, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-        }
+        /* Profile */
+        .classic-profile { width: 100%; max-width: 1120px; display: flex; flex-direction: column; gap: 16px; }
+        .profile-hero { display: flex; align-items: flex-start; gap: 24px; padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+        .profile-avatar { width: 112px; height: 112px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden; background: var(--raised); border: 1px solid var(--line-strong); color: var(--text); font-size: 40px; font-weight: 500; user-select: none; }
         .profile-hero-info { flex: 1; min-width: 0; }
-        .profile-name-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-        .profile-name-row h1 { color: var(--primary); font-size: 30px; line-height: 1.1; font-weight: 900; letter-spacing: 0.2px; overflow-wrap: anywhere; }
-        .profile-verified { color: var(--verified); font-size: 18px; }
-        .profile-status { color: #c9bcb0; font-style: italic; font-size: 13.5px; margin-top: 6px; line-height: 1.4; overflow-wrap: anywhere; }
-        .profile-stats { display: grid; margin-top: 22px; border-top: 1px solid var(--border); padding-top: 14px; }
-        .profile-stat { min-width: 0; padding: 0 16px; border-right: 1px solid var(--border); }
+        .profile-name-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .profile-name-row h1 { font-size: 28px; line-height: 36px; overflow-wrap: anywhere; }
+        .profile-verified { color: var(--verified); font-size: 16px; }
+        .profile-status { color: var(--text-2); margin-top: 4px; overflow-wrap: anywhere; }
+        .profile-stats { display: grid; margin-top: 24px; border-top: 1px solid var(--line); padding-top: 16px; }
+        .profile-stat { min-width: 0; padding: 0 16px; border-right: 1px solid var(--line); }
         .profile-stat:first-child { padding-left: 0; }
         .profile-stat:last-child { border-right: none; padding-right: 0; }
-        .profile-stat-label { color: #a99a8d; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
-        .profile-stat-value { color: #fff; font-size: 21px; font-weight: 900; margin-top: 3px; line-height: 1; font-variant-numeric: tabular-nums; }
-        .profile-tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--border); background: #1f1815; padding: 0 6px; }
-        .profile-tab { position: relative; background: none; border: none; color: var(--primary); padding: 12px 24px; font-size: 14px; font-weight: 800; cursor: pointer; letter-spacing: 0.3px; }
-        .profile-tab.active { color: #fff; }
-        .profile-tab.active::after { content: ''; position: absolute; left: 18px; right: 18px; bottom: -1px; height: 2px; background: #fff; }
-        .profile-panel { background: var(--card); border: 1px solid var(--border); padding: 18px 20px; }
-        .profile-about-text { color: #fff; font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 86px; }
-        .profile-about-footer { display: flex; align-items: flex-end; justify-content: flex-end; margin-top: 16px; }
+        .profile-stat-label { color: var(--text-3); font-size: 12px; }
+        .profile-stat-value { font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; }
+        .profile-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
+        .profile-tab { position: relative; background: none; border: none; color: var(--text-2); padding: 12px 4px; margin-right: 16px; font-weight: 500; }
+        .profile-tab.active { color: var(--text); }
+        .profile-tab.active::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--primary); }
+        .profile-panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+        .profile-about-text { line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 88px; }
+        .profile-about-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
         .profile-social { display: flex; gap: 8px; }
-        .profile-social a { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: var(--primary); background: #1a1512; border: 1px solid var(--border); text-decoration: none; transition: background 0.15s, color 0.15s, border-color 0.15s; }
-        .profile-social a:hover { background: rgba(249, 168, 37, 0.12); color: #ffd166; border-color: var(--primary); }
+        .profile-social a { width: 32px; height: 32px; display: grid; place-items: center; color: var(--text-2); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; transition: color 150ms var(--ease), border-color 150ms var(--ease); }
+        .profile-social a:hover { color: var(--text); border-color: var(--line-strong); }
         .profile-bio-edit { display: flex; gap: 8px; margin-top: 16px; }
-        .profile-bio-edit input { flex: 1; min-width: 0; padding: 9px 11px; background: #1a1512; border: 1px solid var(--border); color: #fff; outline: none; font-size: 13px; }
-        .profile-bio-edit input:focus { border-color: var(--primary); }
-        .profile-bio-edit button { padding: 9px 16px; background: var(--primary); border: none; color: #1a120d; font-weight: 900; font-size: 12px; cursor: pointer; }
-        .profile-bio-edit button:hover { background: #ffd166; }
+        .profile-bio-edit input { flex: 1; min-width: 0; height: 36px; padding: 0 12px; outline: none; }
 
         @media (max-width: 640px) {
-            .profile-hero { flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 18px; }
+            .profile-hero { flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 20px; }
             .profile-name-row { justify-content: center; }
             .profile-avatar { width: 96px; height: 96px; font-size: 36px; }
-            .profile-name-row h1 { font-size: 24px; }
             .profile-stats { width: 100%; }
-            .profile-stat { padding: 0 10px; text-align: center; }
+            .profile-stat { padding: 0 8px; }
             .profile-about-footer { justify-content: center; }
             .profile-bio-edit { flex-direction: column; }
-            .profile-bio-edit button { padding: 10px 16px; }
-            .classic-profile { margin-top: 0; }
         }
 
-        /* BRANDED LEGAL PAGES (/tos and /privacy) */
-        .legal-page-container { width: 100%; max-width: 900px; margin: 20px 0 40px 0; background: var(--card); border: 2px solid var(--border); border-radius: 0; padding: 35px 40px; color: #ccc; }
-        .legal-page-title { color: var(--primary); font-size: 28px; text-transform: uppercase; letter-spacing: 1px; border-bottom: 2px solid var(--border); padding-bottom: 15px; margin-bottom: 6px; }
-        .legal-page-updated { color: #777; font-size: 12px; margin-bottom: 22px; }
-        .legal-page-content h2 { color: var(--primary); font-size: 17px; text-transform: uppercase; letter-spacing: 0.5px; margin: 26px 0 10px 0; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-        .legal-page-content h3 { color: #f5c26b; font-size: 15px; margin: 16px 0 6px 0; }
-        .legal-page-content p { color: #ccc; font-size: 14px; line-height: 1.8; margin-bottom: 12px; }
-        .legal-page-content ul, .legal-page-content ol { margin: 0 0 14px 22px; }
-        .legal-page-content li { color: #ccc; font-size: 14px; line-height: 1.7; margin-bottom: 6px; }
-        .legal-page-content a { color: var(--primary); text-decoration: underline; }
-        .legal-page-content strong { color: #fff; }
-        .legal-page-content table { width: 100%; border-collapse: collapse; margin: 10px 0 18px 0; font-size: 13px; }
-        .legal-page-content th, .legal-page-content td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; vertical-align: top; }
-        .legal-page-content th { background: rgba(249, 168, 37, 0.1); color: var(--primary); }
-        .legal-page-content .legal-note { background: rgba(249, 168, 37, 0.08); border-left: 3px solid var(--primary); padding: 12px 15px; margin: 15px 0; font-size: 13px; color: #ddd; }
-        .legal-page-lead { color: #ddd; font-size: 15px; line-height: 1.8; margin-bottom: 20px; }
-        @media (max-width: 650px) { .legal-page-container { padding: 22px 18px; } .legal-page-title { font-size: 20px; } }
+        /* Legal (in-app) */
+        .legal-page-container { width: 100%; max-width: 760px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 40px; color: var(--text-2); }
+        .legal-page-title { color: var(--text); font-size: 28px; line-height: 36px; margin-bottom: 4px; }
+        .legal-page-updated { color: var(--text-3); font-size: 12px; margin-bottom: 24px; }
+        .legal-page-content h2, .legal-body h2 { color: var(--text); font-size: 17px; line-height: 24px; margin: 32px 0 8px; }
+        .legal-page-content h3, .legal-body h3 { color: var(--text); font-size: 15px; margin: 16px 0 8px; }
+        .legal-page-content p, .legal-page-content li { line-height: 24px; margin-bottom: 12px; }
+        .legal-page-content ul, .legal-page-content ol, .legal-body ul, .legal-body ol { margin: 0 0 16px 20px; }
+        .legal-page-content a, .legal-body a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+        .legal-page-content a:hover, .legal-body a:hover { text-decoration-color: var(--primary); }
+        .legal-page-content strong, .legal-body strong { color: var(--text); font-weight: 500; }
+        .legal-page-content table, .legal-body table { width: 100%; border-collapse: collapse; margin: 8px 0 20px; font-size: 13px; }
+        .legal-page-content th, .legal-page-content td, .legal-body th, .legal-body td { border: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+        .legal-page-content th, .legal-body th { background: var(--raised); color: var(--text); font-weight: 500; }
+        .legal-note { background: var(--raised); border: 1px solid var(--line); border-left: 2px solid var(--primary); border-radius: 8px; padding: 12px 16px; margin: 16px 0; font-size: 13px; color: var(--text-2); }
+        .legal-page-lead { color: var(--text); font-size: 15px; line-height: 26px; margin-bottom: 20px; }
+        @media (max-width: 650px) { .legal-page-container { padding: 24px 16px; } .legal-page-title { font-size: 22px; } }
 
-        /* Rest of the CSS */
-        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 20px; width: 100%; max-width: 900px; margin-top: 20px;}
-        .item-card { background: var(--card); border: 1px solid var(--border); padding: 15px; border-radius: 8px; text-align: center; cursor: pointer; transition: 0.2s;}
-        .item-card:hover { transform: translateY(-5px); border-color: var(--primary);}
-        .item-card img { width: 100px; height: 100px; object-fit: contain; }
-        .item-card p { color: #ccc; margin: 5px 0; font-size: 14px;}
-        .item-price { color: var(--primary); font-weight: bold; }
-        .item-detail-container { display: flex; gap: 40px; background: var(--card); padding: 30px; border-radius: 10px; border: 1px solid var(--border); width: 100%; max-width: 800px; margin-top: 20px;}
-        .item-detail-img { width: 250px; height: 250px; object-fit: contain; background: rgba(0,0,0,0.2); border-radius: 10px; border: 1px solid var(--border);}
-        .item-detail-info { flex: 1; display: flex; flex-direction: column; }
-        .item-detail-title { font-size: 28px; color: var(--primary); margin-bottom: 10px; }
-        .item-detail-desc { color: #aaa; font-size: 14px; margin-bottom: 20px; line-height: 1.5; flex: 1;}
-        .buy-btn { padding: 12px 30px; background: var(--primary); color: black; font-weight: bold; font-size: 16px; border: none; border-radius: 5px; cursor: pointer; align-self: flex-start;}
-        .buy-btn:hover { background: #ffc107; }
-        .buy-btn.soldout { background: #555; color: #888; cursor: not-allowed; }
-        .owners-list { width: 100%; max-width: 800px; margin-top: 20px; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px;}
-        .owners-list h3 { color: var(--primary); margin-bottom: 15px; font-size: 18px; border-bottom: 1px solid var(--border); padding-bottom: 10px;}
-        .owner-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 14px;}
+        /* Catalog grid */
+        .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; width: 100%; max-width: 1120px; }
+        .item-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
+        .item-card:hover { border-color: var(--line-strong); background: #1d1d1f; }
+        .item-card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--raised); border-radius: 8px; padding: 16px; margin-bottom: 8px; }
+        .item-card p { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .item-name { font-weight: 500; }
+        .item-meta { color: var(--text-3); font-size: 12px; }
+        .item-price { color: var(--text); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+        .item-price i { color: var(--primary); font-size: 12px; }
+        .item-tag { margin-left: auto; color: var(--text-3); font-size: 12px; }
+        .item-tag.out { color: var(--neg); }
+
+        /* Item detail */
+        .item-detail-container { display: flex; gap: 32px; background: var(--card); padding: 24px; border-radius: 16px; border: 1px solid var(--line); width: 100%; max-width: 960px; }
+        .item-detail-img { width: 280px; height: 280px; padding: 24px; object-fit: contain; background: var(--raised); border-radius: 8px; flex-shrink: 0; }
+        .item-detail-info { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .item-detail-title { font-size: 28px; line-height: 36px; }
+        .item-detail-type { color: var(--text-2); }
+        .item-detail-desc { color: var(--text-2); line-height: 22px; flex: 1; }
+        .item-detail-price { font-size: 24px; line-height: 32px; font-variant-numeric: tabular-nums; margin: 8px 0 16px; }
+        .item-detail-price small { display: block; font-size: 12px; line-height: 16px; color: var(--text-3); }
+        .item-detail-price i { color: var(--primary); font-size: 18px; }
+        .buy-btn { height: 40px; padding: 0 24px; align-self: flex-start; }
+        .buy-btn.soldout { background: var(--raised); color: var(--text-3); box-shadow: none; cursor: not-allowed; }
+        .owners-list { width: 100%; max-width: 960px; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 20px; }
+        .owners-list h3 { font-size: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+        .owner-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); }
         .owner-row:last-child { border-bottom: none; }
-        .owner-left { display: flex; align-items: center; gap: 15px; }
-        .owner-avatar { width: 40px; height: 40px; border-radius: 8px; background: #222; object-fit: cover;}
-        .owner-info { display: flex; flex-direction: column; }
-        .owner-name { color: #e0e0e0; font-weight: bold; display: flex; align-items: center; gap: 5px;}
-        .verified-badge { color: var(--verified); font-size: 14px; }
-        .owner-serial { color: var(--primary); font-size: 12px; margin-top: 2px;}
-        .owner-right { display: flex; align-items: center; gap: 20px; }
-        .owner-time { color: #888; font-size: 12px; }
-        .trade-btn { padding: 6px 15px; background: transparent; border: 1px solid var(--border); color: #aaa; border-radius: 4px; cursor: pointer; transition: 0.2s;}
-        .trade-btn:hover { background: var(--border); color: white; }
-        .trade-container { width: 100%; max-width: 800px; margin-top: 20px; }
-        .trade-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center;}
-        .trade-info h4 { color: var(--primary); margin-bottom: 5px; }
-        .trade-info p { font-size: 14px; color: #ccc; }
-        .trade-actions { display: flex; gap: 10px; }
-        .trade-actions button { padding: 8px 15px; font-weight: bold; border-radius: 5px; cursor: pointer; border: none;}
-        .btn-accept { background: #4caf50; color: white; }
-        .btn-decline { background: #d32f2f; color: white; }
-        .avatar-layout { display: flex; gap: 20px; width: 100%; max-width: 1000px; margin-top: 20px;}
-        .avatar-left { flex: 1; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px; text-align: center; display: flex; flex-direction: column;}
-        .avatar-right { flex: 2; background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 20px;}
-        .avatar-preview { width: 100%; height: 360px; background: radial-gradient(circle at center, #2a221e 0%, #17110e 100%); border: 1px solid var(--border); display: flex; justify-content: center; align-items: center; position: relative; overflow: hidden; }
-        .avatar-render-img { max-width: 90%; max-height: 92%; object-fit: contain; opacity: 0; transition: opacity 0.4s ease; }
+        .owner-left { display: flex; align-items: center; gap: 12px; }
+        .owner-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--raised); object-fit: cover; }
+        .owner-info { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
+        .owner-name { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+        .verified-badge { color: var(--verified); font-size: 13px; }
+        .owner-right { display: flex; align-items: center; gap: 16px; }
+        .owner-time { color: var(--text-3); font-size: 12px; }
+        .trade-btn { height: 32px; padding: 0 12px; }
+
+        /* Trade hub */
+        .trade-container { width: 100%; max-width: 960px; }
+        .trade-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+        .trade-toolbar h3 { font-size: 16px; }
+        .trade-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+        .trade-card + .trade-card { margin-top: 8px; }
+        .trade-info h4 { font-size: 14px; margin-bottom: 4px; }
+        .trade-info p { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+        .trade-actions { display: flex; gap: 8px; align-items: center; }
+        .trade-actions .waiting { color: var(--text-3); font-size: 13px; }
+        .btn-accept { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent; background: var(--primary); color: var(--primary-ink); font-weight: 500; transition: background-color 150ms var(--ease); }
+        .btn-accept:hover { background: #ffb938; }
+        .btn-decline { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-weight: 500; transition: color 150ms var(--ease), border-color 150ms var(--ease); }
+        .btn-decline:hover { color: var(--neg); border-color: rgba(229, 72, 77, 0.4); }
+
+        /* Avatar editor */
+        .avatar-layout { display: flex; gap: 16px; width: 100%; max-width: 1120px; align-items: flex-start; }
+        .avatar-left { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; display: flex; flex-direction: column; }
+        .avatar-right { flex: 2; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px 20px; min-width: 0; }
+        .avatar-preview { width: 100%; height: 360px; background: var(--raised); border-radius: 8px; display: flex; justify-content: center; align-items: center; position: relative; overflow: hidden; }
+        .avatar-render-img { max-width: 90%; max-height: 92%; object-fit: contain; opacity: 0; filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.45)); transition: opacity 300ms var(--ease); }
         .avatar-render-img.loaded { opacity: 1; }
-        .avatar-spinner { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; z-index: 5; }
-        .spinner-ring { width: 42px; height: 42px; border: 4px solid rgba(249, 168, 37, 0.2); border-top-color: var(--primary); border-radius: 50%; animation: avatar-spin 0.9s linear infinite; }
-        .avatar-spinner p { margin: 0; color: var(--primary); font-size: 11px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; }
-        @keyframes avatar-spin { to { transform: rotate(360deg); } }
-        .avatar-render-note { position: absolute; bottom: 12px; left: 14px; right: 14px; text-align: center; color: #8f7c6c; font-size: 11px; }
+        /* Loading skeleton: a figure-shaped placeholder that pulses until the render arrives. */
+        .avatar-skeleton { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; z-index: 5; }
+        .avatar-skeleton span { display: block; background: var(--line-strong); border-radius: 6px; animation: skeleton-pulse 1.4s var(--ease) infinite alternate; }
+        .avatar-skeleton .sk-head { width: 56px; height: 56px; border-radius: 12px; }
+        .avatar-skeleton .sk-body { width: 136px; height: 88px; }
+        .avatar-skeleton .sk-legs { width: 88px; height: 104px; }
+        .avatar-skeleton p { margin-top: 12px; color: var(--text-3); font-size: 12px; }
+        @keyframes skeleton-pulse { from { opacity: 0.45; } to { opacity: 1; } }
+        .paper-doll-base { filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.45)); }
+        .avatar-render-note { position: absolute; bottom: 12px; left: 16px; right: 16px; text-align: center; color: var(--text-3); font-size: 12px; }
         .paper-doll { position: relative; width: 200px; height: 320px; max-width: 100%; flex-shrink: 0; }
-        .paper-doll-base { width: 100%; height: 100%; display: block; filter: drop-shadow(0 10px 10px rgba(0,0,0,0.5)); }
-        .wearing-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 12px; }
-        .wearing-slot { width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; background: #1a1512; border: 1px solid var(--border); }
+        .paper-doll-base { width: 100%; height: 100%; display: block; }
+        .wearing-title { margin-top: 16px; color: var(--text-2); font-size: 13px; }
+        .wearing-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+        .wearing-slot { width: 48px; height: 48px; display: grid; place-items: center; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; }
         .wearing-slot img { max-width: 36px; max-height: 36px; object-fit: contain; }
-        .inventory-tabs { display: flex; gap: 10px; border-bottom: 1px solid var(--border); padding-bottom: 10px; margin-bottom: 20px;}
-        .inv-tab { color: #aaa; cursor: pointer; font-weight: bold; padding: 5px 10px; border-radius: 5px;}
-        .inv-tab.active { color: var(--primary); border-bottom: 2px solid var(--primary);}
-        .small-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; max-height: 400px; overflow-y: auto;}
-        .small-item { background: #1e1e1e; border: 1px solid var(--border); padding: 10px; border-radius: 8px; text-align: center; cursor: pointer;}
-        .small-item:hover { border-color: var(--primary); }
+        .inventory-tabs { display: flex; gap: 16px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+        .inv-tab { color: var(--text-2); cursor: pointer; font-weight: 500; padding: 8px 0; border-bottom: 2px solid transparent; margin-bottom: -1px; transition: color 150ms var(--ease); }
+        .inv-tab:hover { color: var(--text); }
+        .inv-tab.active { color: var(--text); border-bottom-color: var(--primary); }
+        .hint { color: var(--text-3); font-size: 13px; margin-bottom: 12px; }
+        .small-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: 440px; overflow-y: auto; }
+        .small-item { background: var(--raised); border: 1px solid var(--line); padding: 8px; border-radius: 8px; text-align: center; cursor: pointer; transition: border-color 150ms var(--ease); }
+        .small-item:hover { border-color: var(--line-strong); }
+        .small-item.equipped { border-color: var(--primary); }
         .small-item img { width: 60px; height: 60px; object-fit: contain; }
-        .small-item p { font-size: 10px; color: #aaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
-        .sell-btn { background: #d32f2f; color: white; border: none; padding: 5px 10px; border-radius: 4px; cursor: pointer; font-size: 12px; margin-top: 5px;}
-        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.7); z-index: 1000; display: flex; justify-content: center; align-items: center; opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+        .small-item p { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .sell-btn { margin: 8px 4px 0; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; transition: color 150ms var(--ease), border-color 150ms var(--ease); }
+        .sell-btn:hover { color: var(--text); border-color: var(--line-strong); }
+        @media (max-width: 760px) { .avatar-layout, .item-detail-container { flex-direction: column; } .item-detail-img { width: 100%; height: 240px; } }
+
+        /* Modals */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(8, 8, 9, 0.72); z-index: 1000; display: flex; justify-content: center; align-items: center; padding: 16px; opacity: 0; pointer-events: none; transition: opacity 200ms var(--ease); }
         .modal-overlay.active { opacity: 1; pointer-events: auto; }
-        .modal-box { background: var(--modal-bg); width: 600px; border-radius: 8px; border: 1px solid var(--border); display: flex; flex-direction: column; transform: translateY(-20px); transition: transform 0.2s;}
-        .modal-overlay.active .modal-box { transform: translateY(0); }
-        .modal-header { padding: 15px 20px; display: flex; justify-content: space-between; border-bottom: 1px solid rgba(255,255,255,0.05); }
-        .modal-header h3 { color: var(--primary); font-size: 18px; }
-        .modal-close { background: none; border: none; color: #888; font-size: 20px; cursor: pointer; }
+        .modal-box { background: var(--card); width: 100%; max-width: 520px; border-radius: 16px; border: 1px solid var(--line-strong); display: flex; flex-direction: column; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5); transform: translateY(8px); transition: transform 300ms var(--ease); }
+        .modal-overlay.active .modal-box { transform: none; }
+        .modal-header { padding: 16px 20px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+        .modal-header h3 { font-size: 16px; }
+        .modal-close { width: 32px; height: 32px; border-radius: 8px; background: none; border: none; color: var(--text-3); font-size: 20px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .modal-close:hover { color: var(--text); background: var(--raised); }
         .modal-body { padding: 20px; }
-        .modal-footer { padding: 15px 20px; display: flex; gap: 10px; justify-content: center; border-top: 1px solid rgba(255,255,255,0.05); }
-        .modal-footer button { padding: 10px 20px; border-radius: 4px; font-weight: bold; cursor: pointer; border: none; }
-        .btn-primary { background: var(--btn-orange); color: white; }
-        .btn-cancel { background: transparent; color: #aaa; border: 1px solid #555; }
-        .trade-item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 10px; margin-top: 10px; max-height: 200px; overflow-y: auto; background: rgba(0,0,0,0.2); padding: 10px; border-radius: 5px;}
-        .trade-item { background: #1e1e1e; border: 2px solid transparent; padding: 5px; border-radius: 5px; cursor: pointer; text-align: center;}
-        .trade-item.selected { border-color: var(--primary); background: rgba(249, 168, 37, 0.1); }
-        .trade-item img { width: 40px; height: 40px; object-fit: contain; }
-        .trade-item p { font-size: 9px; color: #aaa; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;}
+        .modal-footer { padding: 16px 20px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid var(--line); }
+        .modal-footer .btn-primary { order: 2; }
+        .buy-summary { display: flex; align-items: center; gap: 16px; }
+        .buy-summary img { width: 96px; height: 96px; padding: 8px; object-fit: contain; background: var(--raised); border-radius: 8px; }
+        .buy-summary p { color: var(--text-2); }
+        .buy-summary strong { display: block; color: var(--text); font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+        .buy-summary .num i { color: var(--primary); font-size: 12px; margin-right: 4px; }
+        .trade-item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; max-height: 232px; overflow-y: auto; background: var(--bg-0); padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+        .trade-item { position: relative; background: var(--raised); border: 1px solid var(--line); padding: 8px 4px; border-radius: 8px; cursor: pointer; text-align: center; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
+        .trade-item:hover { border-color: var(--line-strong); }
+        .trade-item.selected { border-color: var(--primary); background: #2a2620; }
+        .trade-item.selected::after { content: "\f00c"; font: 900 9px "Font Awesome 6 Free"; position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); display: grid; place-items: center; }
+        .trade-item img { width: 44px; height: 44px; object-fit: contain; }
+        .trade-item p { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .trade-summary { margin-top: 8px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
         .hidden { display: none !important; }
-        .auth-container { display: flex; justify-content: center; align-items: center; height: 100vh; width: 100vw; position: absolute; z-index: 100; background: var(--bg);}
-        .auth-box { background: var(--sidebar); padding: 40px; border-radius: 10px; border: 1px solid var(--border); width: 350px; }
-        .auth-box input { width: 100%; padding: 12px; margin-bottom: 15px; background: #111; border: 1px solid var(--border); color: white; border-radius: 5px; }
-        .auth-box button { width: 100%; padding: 12px; background: var(--primary); color: black; border: none; border-radius: 5px; font-weight: bold; cursor: pointer; margin-bottom: 10px;}
-        .bio-edit-box { display: flex; gap: 10px; margin-top: 10px;}
-        .bio-edit-box input { flex: 1; padding: 8px; background: #111; border: 1px solid var(--border); color: white; border-radius: 4px;}
-        .bio-edit-box button { padding: 8px 15px; background: var(--primary); border: none; border-radius: 4px; font-weight: bold; cursor: pointer;}
 
-        /* REGISTRATION CONSENT */
-        .tos-consent { display: flex; align-items: flex-start; gap: 10px; margin: 5px 0 15px 0; color: #aaa; font-size: 12px; line-height: 1.5; text-align: left; }
-        .tos-consent input[type="checkbox"] { margin-top: 2px; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
-        .tos-consent a { color: var(--primary); font-weight: bold; text-decoration: underline; }
-        .tos-consent a:hover { color: #ffc107; }
-        .auth-box button:disabled { background: #3a3a3a; color: #777; cursor: not-allowed; opacity: 0.8; }
-        .auth-legal-links { display: flex; justify-content: center; gap: 12px; margin-top: 12px; font-size: 10px; color: #666; }
-        .auth-legal-links a { color: #888; text-decoration: none; }
-        .auth-legal-links a:hover { color: var(--primary); text-decoration: underline; }
+        /* Toast for realtime events */
+        .toast { position: fixed; right: 24px; bottom: 24px; z-index: 2000; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; padding: 12px 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); display: flex; align-items: center; gap: 10px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 200ms var(--ease), transform 300ms var(--ease); }
+        .toast.show { opacity: 1; transform: none; pointer-events: auto; }
+        .toast::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); }
 
-        /* LEGAL PAGES (TOS / PRIVACY) */
-        .legal-screen { position: fixed; inset: 0; z-index: 3000; background: rgba(10, 8, 6, 0.97); background-image: var(--bg-image); display: flex; align-items: center; justify-content: center; padding: 20px; }
-        .legal-box { width: 100%; max-width: 900px; height: 88vh; background: var(--card); border: 1px solid var(--border); border-radius: 10px; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,0.8); overflow: hidden; }
-        .legal-header { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 18px 25px; border-bottom: 2px solid var(--border); background: var(--sidebar); flex-shrink: 0; }
-        .legal-header h1 { color: var(--primary); font-size: 20px; text-transform: uppercase; letter-spacing: 1px; }
-        .legal-header .legal-meta { color: #777; font-size: 11px; margin-top: 4px; text-transform: none; letter-spacing: 0; font-weight: normal; }
-        .legal-close { background: transparent; border: 1px solid var(--border); color: var(--primary); font-weight: bold; padding: 8px 16px; border-radius: 5px; cursor: pointer; font-size: 13px; transition: 0.2s; flex-shrink: 0; }
-        .legal-close:hover { background: var(--primary); color: black; }
-        .legal-body { padding: 30px 40px; overflow-y: auto; flex: 1; color: #ccc; font-size: 14px; line-height: 1.7; scrollbar-width: thin; scrollbar-color: var(--primary) var(--sidebar); }
-        .legal-body::-webkit-scrollbar { width: 10px; }
-        .legal-body::-webkit-scrollbar-track { background: var(--sidebar); }
-        .legal-body::-webkit-scrollbar-thumb { background: var(--border); border-radius: 5px; }
-        .legal-body::-webkit-scrollbar-thumb:hover { background: var(--primary); }
-        .legal-body h2 { color: var(--primary); font-size: 18px; margin: 28px 0 10px 0; text-transform: uppercase; letter-spacing: 0.5px; }
+        /* Auth */
+        .auth-container { display: flex; justify-content: center; align-items: center; height: 100vh; width: 100vw; position: absolute; z-index: 100; background: var(--bg); padding: 16px; }
+        .auth-box { background: var(--card); padding: 32px; border-radius: 16px; border: 1px solid var(--line); width: 100%; max-width: 360px; }
+        .auth-box h2 { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+        .auth-box h2::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
+        .auth-sub { color: var(--text-2); margin-bottom: 24px; }
+        .auth-box input { width: 100%; height: 40px; padding: 0 12px; margin-bottom: 12px; outline: none; }
+        .auth-box button { width: 100%; height: 40px; margin-bottom: 8px; }
+        .auth-box #register-btn { background: var(--raised); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
+        .auth-box #register-btn:hover:not(:disabled) { background: #2c2c2f; }
+        .bio-edit-box { display: flex; gap: 8px; margin-top: 12px; }
+        .bio-edit-box input { flex: 1; height: 36px; padding: 0 12px; }
+        .tos-consent { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 16px; color: var(--text-2); font-size: 12px; line-height: 18px; }
+        .tos-consent input[type="checkbox"] { margin: 1px 0 0; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
+        .tos-consent a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
+        .tos-consent a:hover { text-decoration-color: var(--primary); }
+        .auth-error { color: var(--neg); text-align: center; margin-top: 8px; font-size: 13px; min-height: 20px; }
+        .auth-legal-links { display: flex; justify-content: center; gap: 8px; margin-top: 16px; font-size: 12px; color: var(--text-3); }
+        .auth-legal-links a { color: var(--text-3); text-decoration: none; }
+        .auth-legal-links a:hover { color: var(--text); }
+
+        /* Legal overlay (signed out) */
+        .legal-screen { position: fixed; inset: 0; z-index: 3000; background: rgba(8, 8, 9, 0.92); display: flex; align-items: center; justify-content: center; padding: 16px; }
+        .legal-box { width: 100%; max-width: 860px; height: 88vh; background: var(--card); border: 1px solid var(--line-strong); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
+        .legal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+        .legal-header h1 { font-size: 18px; line-height: 24px; }
+        .legal-header .legal-meta { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+        .legal-close i { margin-right: 6px; }
+        .legal-body { padding: 32px 40px; overflow-y: auto; flex: 1; color: var(--text-2); line-height: 24px; scrollbar-width: thin; scrollbar-color: var(--raised) transparent; }
         .legal-body h2:first-child { margin-top: 0; }
-        .legal-body h3 { color: #f5c26b; font-size: 15px; margin: 18px 0 6px 0; }
-        .legal-body p { margin-bottom: 12px; }
-        .legal-body ul, .legal-body ol { margin: 0 0 14px 22px; }
-        .legal-body li { margin-bottom: 6px; }
-        .legal-body a { color: var(--primary); text-decoration: underline; }
-        .legal-body strong { color: #fff; }
-        .legal-body .legal-note { background: rgba(249, 168, 37, 0.08); border-left: 3px solid var(--primary); padding: 12px 15px; margin: 15px 0; font-size: 13px; color: #ddd; }
-        .legal-body table { width: 100%; border-collapse: collapse; margin: 10px 0 18px 0; font-size: 13px; }
-        .legal-body th, .legal-body td { border: 1px solid var(--border); padding: 9px 11px; text-align: left; vertical-align: top; }
-        .legal-body th { background: rgba(249, 168, 37, 0.1); color: var(--primary); }
-        .legal-footer { padding: 12px 25px; border-top: 1px solid var(--border); background: var(--sidebar); display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-shrink: 0; font-size: 11px; color: #666; }
-        .legal-footer a { color: #999; text-decoration: none; }
-        .legal-footer a:hover { color: var(--primary); }
+        .legal-body p, .legal-body li { margin-bottom: 12px; }
+        .legal-footer { padding: 12px 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0; font-size: 12px; color: var(--text-3); }
+        .legal-footer a { color: var(--text-2); text-decoration: none; }
+        .legal-footer a:hover { color: var(--text); }
         @media (max-width: 650px) {
             .legal-body { padding: 20px; }
-            .legal-header { padding: 14px 18px; }
-            .legal-header h1 { font-size: 15px; }
+            .legal-header { padding: 12px 16px; }
             .legal-footer { flex-direction: column; align-items: flex-start; }
         }
+
+        @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; } }
+        .level-chip { display: flex; align-items: center; gap: 6px; }
+        .level-chip .premium { color: var(--primary); font-size: 12px; }
     </style>
+
 </head>
 <body>
 
     <div id="auth-screen" class="auth-container">
         <div class="auth-box">
-            <h2 style="color: var(--primary); text-align: center; margin-bottom: 20px;">Moneyium</h2>
-            <input type="text" id="username" placeholder="Username (no spaces)" autocomplete="username">
-            <input type="password" id="password" placeholder="Password" autocomplete="new-password">
-            <button onclick="login()">Login</button>
+            <h2>Moneyium</h2>
+            <p class="auth-sub">Sign in to trade and collect limiteds</p>
+            <input type="text" id="username" placeholder="Username" aria-label="Username" autocomplete="username">
+            <input type="password" id="password" placeholder="Password" aria-label="Password" autocomplete="current-password" onkeydown="if (event.key === 'Enter') login()">
+            <button onclick="login()">Log in</button>
             <label class="tos-consent" for="tos-checkbox">
                 <input type="checkbox" id="tos-checkbox" onchange="toggleRegisterButton()">
                 <span>I agree to the <a href="/tos" onclick="openLegalPage('tos'); return false;">Moneyium Terms of Service</a> and <a href="/privacy" onclick="openLegalPage('privacy'); return false;">Privacy Policy</a></span>
             </label>
-            <button id="register-btn" style="background: #333; color: white;" onclick="register()" disabled>Register</button>
-            <p id="error" style="color: #ff4757; text-align: center; margin-top: 10px; font-size: 14px;"></p>
+            <button id="register-btn" onclick="register()" disabled>Create account</button>
+            <p id="error" class="auth-error" role="alert"></p>
             <div class="auth-legal-links">
                 <a href="/tos" onclick="openLegalPage('tos'); return false;">Terms of Service</a>
                 <span>·</span>
@@ -337,32 +415,33 @@
                 <a href="/catalog" onclick="navigateTo('/catalog'); return false;">Catalog</a>
                 <a href="/games" onclick="navigateTo('/games'); return false;">Games</a>
             </div>
-            <div class="search-bar"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search"></div>
+            <label class="search-bar"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search" aria-label="Search"></label>
             <div class="user-stats">
-                <span style="color: #4caf50;"><i class="fa-solid fa-coins"></i> <span id="nav-robux"></span></span>
-                <span style="color: var(--primary);"><i class="fa-solid fa-ticket"></i> <span id="nav-tix"></span></span>
-                <i class="fa-solid fa-gear" style="cursor:pointer; color: #888;" onclick="logout()"></i>
+                <span class="stat-robux" title="Robux"><i class="fa-solid fa-coins"></i><span id="nav-robux"></span></span>
+                <span title="Tix"><i class="fa-solid fa-ticket"></i><span id="nav-tix"></span></span>
+                <span class="level-chip" id="nav-level"></span>
+                <button class="icon-btn" onclick="logout()" title="Log out" aria-label="Log out"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
             </div>
         </div>
         <div class="layout">
             <div class="sidebar">
-                <div class="nav-item" onclick="navigateTo('/')"><i class="fa-solid fa-house"></i> Home</div>
-                <div class="nav-item" onclick="navigateTo('/about')"><i class="fa-solid fa-circle-info"></i> About</div>
-                <div class="nav-item" onclick="navigateTo('/users/' + currentUser.id + '/profile')"><i class="fa-solid fa-user"></i> Profile</div>
+                <div class="nav-item" data-path="/" onclick="navigateTo('/')"><i class="fa-solid fa-house"></i> Home</div>
+                <div class="nav-item" data-path="/about" onclick="navigateTo('/about')"><i class="fa-solid fa-circle-info"></i> About</div>
+                <div class="nav-item" data-path="/profile" onclick="navigateTo('/users/' + currentUser.id + '/profile')"><i class="fa-solid fa-user"></i> Profile</div>
                 <div class="nav-item"><i class="fa-solid fa-comment-dots"></i> Messages</div>
                 <div class="nav-item"><i class="fa-solid fa-user-group"></i> Friends</div>
-                <div class="nav-item" onclick="navigateTo('/users/' + currentUser.id + '/avatar')"><i class="fa-solid fa-shirt"></i> Avatar</div>
-                <div class="nav-item" onclick="navigateTo('/users/' + currentUser.id + '/inventory')"><i class="fa-solid fa-bag-shopping"></i> Inventory</div>
-                <div class="nav-item" onclick="navigateTo('/trade')"><i class="fa-solid fa-right-left"></i> Trade</div>
-                <div class="nav-item" onclick="navigateTo('/games')"><i class="fa-solid fa-gamepad"></i> Games</div>
+                <div class="nav-item" data-path="/avatar" onclick="navigateTo('/users/' + currentUser.id + '/avatar')"><i class="fa-solid fa-shirt"></i> Avatar</div>
+                <div class="nav-item" data-path="/inventory" onclick="navigateTo('/users/' + currentUser.id + '/inventory')"><i class="fa-solid fa-bag-shopping"></i> Inventory</div>
+                <div class="nav-item" data-path="/trade" onclick="navigateTo('/trade')"><i class="fa-solid fa-right-left"></i> Trade</div>
+                <div class="nav-item" data-path="/games" onclick="navigateTo('/games')"><i class="fa-solid fa-gamepad"></i> Games</div>
                 <div class="nav-item hidden" id="nav-admin" onclick="window.open('/admin.html', '_blank')"><i class="fa-solid fa-user-shield"></i> Admin</div>
 
-                <div class="category-header">LEGAL</div>
-                <div class="nav-item" onclick="navigateTo('/tos')"><i class="fa-solid fa-file-contract"></i> Terms of Service</div>
-                <div class="nav-item" onclick="navigateTo('/privacy')"><i class="fa-solid fa-shield-halved"></i> Privacy Policy</div>
+                <div class="category-header">Legal</div>
+                <div class="nav-item" data-path="/tos" onclick="navigateTo('/tos')"><i class="fa-solid fa-file-contract"></i> Terms of Service</div>
+                <div class="nav-item" data-path="/privacy" onclick="navigateTo('/privacy')"><i class="fa-solid fa-shield-halved"></i> Privacy Policy</div>
                 
                 <div id="category-sidebar" class="hidden">
-                    <div class="category-header">CATEGORY</div>
+                    <div class="category-header">Category</div>
                     <div class="cat-item active" onclick="filterCategory('All')">All Items</div>
                     <div class="cat-item" onclick="filterCategory('Hats')">Hats</div>
                     <div class="cat-item" onclick="filterCategory('Faces')">Faces</div>
@@ -380,39 +459,38 @@
 
     <div id="modal-overlay" class="modal-overlay">
         <div id="modal-buy" class="modal-box hidden">
-            <div class="modal-header"><h3>Buy Item</h3><button class="modal-close" onclick="closeModal()">&times;</button></div>
-            <div class="modal-body">
-                <p style="color: var(--primary); margin-bottom: 10px;">Buy:<br><span id="modal-item-name" style="font-weight:bold; font-size:18px;"></span><br>for <i class="fa-solid fa-coins"></i> <span id="modal-item-price"></span>?</p>
-                <img id="modal-item-img" src="" style="width: 150px; height: 150px; object-fit: contain;">
+            <div class="modal-header"><h3>Confirm purchase</h3><button class="modal-close" onclick="closeModal()" aria-label="Close">&times;</button></div>
+            <div class="modal-body buy-summary">
+                <img id="modal-item-img" src="" alt="">
+                <p><strong id="modal-item-name"></strong><span class="num"><i class="fa-solid fa-coins"></i><span id="modal-item-price"></span></span></p>
             </div>
             <div class="modal-footer">
-                <button class="btn-primary" onclick="confirmPurchase()">Buy Now</button>
+                <button class="btn-primary" onclick="confirmPurchase()">Buy</button>
                 <button class="btn-cancel" onclick="closeModal()">Cancel</button>
             </div>
         </div>
         <div id="modal-insufficient" class="modal-box hidden">
-            <div class="modal-header"><h3>Insufficient Funds</h3><button class="modal-close" onclick="closeModal()">&times;</button></div>
+            <div class="modal-header"><h3>Not enough Robux</h3><button class="modal-close" onclick="closeModal()" aria-label="Close">&times;</button></div>
             <div class="modal-body">
-                <p style="color: var(--primary);">You need <i class="fa-solid fa-coins"></i> <span id="modal-missing-amount" style="font-weight:bold;"></span> more.</p>
-                <div style="font-size: 80px; color: #4caf50; margin: 20px 0;"><i class="fa-solid fa-coins"></i></div>
+                <p style="color: var(--text-2);">You need <span class="num" style="color: var(--text);">R$ <span id="modal-missing-amount"></span></span> more to buy this item.</p>
             </div>
             <div class="modal-footer">
-                <button class="btn-primary">Buy Robux</button>
-                <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+                <button class="btn-cancel" onclick="closeModal()">Close</button>
             </div>
         </div>
         <div id="modal-trade" class="modal-box hidden">
-            <div class="modal-header"><h3>Create Trade</h3><button class="modal-close" onclick="closeModal()">&times;</button></div>
+            <div class="modal-header"><h3>New trade</h3><button class="modal-close" onclick="closeModal()" aria-label="Close">&times;</button></div>
             <div class="modal-body">
-                <label style="color: var(--primary); font-size: 14px; font-weight: bold;">Receiver Username</label>
-                <input type="text" id="trade-receiver" placeholder="Enter username..." style="width: 100%; padding: 10px; margin: 5px 0 15px 0; background: #111; border: 1px solid var(--border); color: white; border-radius: 5px;">
-                <label style="color: var(--primary); font-size: 14px; font-weight: bold;">Robux to Offer</label>
-                <input type="number" id="trade-robux" placeholder="0" value="0" style="width: 100%; padding: 10px; margin: 5px 0 15px 0; background: #111; border: 1px solid var(--border); color: white; border-radius: 5px;">
-                <label style="color: var(--primary); font-size: 14px; font-weight: bold;">Select Items to Offer</label>
+                <label class="field-label" for="trade-receiver">Send to</label>
+                <input class="field" type="text" id="trade-receiver" placeholder="Username" autocomplete="off">
+                <label class="field-label" for="trade-robux">Robux to offer</label>
+                <input class="field num" type="number" id="trade-robux" min="0" step="1" value="0">
+                <label class="field-label">Items to offer</label>
                 <div class="trade-item-grid" id="trade-item-grid"></div>
+                <div class="trade-summary" id="trade-summary">No items selected</div>
             </div>
             <div class="modal-footer">
-                <button class="btn-primary" onclick="submitTrade()">Send Trade</button>
+                <button class="btn-primary" onclick="submitTrade()">Send trade</button>
                 <button class="btn-cancel" onclick="closeModal()">Cancel</button>
             </div>
         </div>
@@ -425,7 +503,7 @@
                     <h1 id="legal-title">Legal</h1>
                     <div class="legal-meta" id="legal-meta"></div>
                 </div>
-                <button class="legal-close" onclick="closeLegalPage()"><i class="fa-solid fa-arrow-left"></i> Back</button>
+                <button class="legal-close" onclick="closeLegalPage()" aria-label="Back"><i class="fa-solid fa-arrow-left"></i> Back</button>
             </div>
             <div class="legal-body" id="legal-body"></div>
             <div class="legal-footer">
@@ -439,6 +517,9 @@
         </div>
     </div>
 
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
     <script>
         let currentUser = null, currentCatalog = [], currentInventory = [], currentCategory = 'All', currentItemToBuy = null;
         let selectedTradeItems = [];
@@ -782,13 +863,20 @@
             document.getElementById('app').classList.remove('hidden');
             document.getElementById('nav-robux').innerText = currentUser.robux.toLocaleString();
             document.getElementById('nav-tix').innerText = currentUser.tix.toLocaleString();
+            const toNext = currentUser.xp_per_level - (currentUser.xp % currentUser.xp_per_level);
+            const levelChip = document.getElementById('nav-level');
+            levelChip.title = `${currentUser.xp.toLocaleString()} XP · ${toNext} XP to level ${currentUser.level + 1}. Earn 10 XP per purchase or accepted trade`;
+            levelChip.innerHTML = `Level ${currentUser.level}${currentUser.premium ? ' <span class="premium">Premium</span>' : ''}`;
             if (currentUser.is_admin === 1) document.getElementById('nav-admin').classList.remove('hidden');
             handleRouting();
+            if (!init.connected) { init.connected = true; connectRealtime(); }
         }
 
         async function handleRouting() {
             const path = window.location.pathname, main = document.getElementById('main-content'), catSidebar = document.getElementById('category-sidebar');
             catSidebar.classList.add('hidden');
+            const navKey = path.startsWith('/users/') ? '/' + path.split('/')[3] : (path === '/home' ? '/' : '/' + (path.split('/')[1] || ''));
+            document.querySelectorAll('.nav-item[data-path]').forEach(el => el.classList.toggle('active', el.dataset.path === navKey));
 
             document.getElementById('legal-screen').classList.add('hidden');
 
@@ -805,23 +893,23 @@
             else if (path.match(/^\/catalog\/\d+\/.+$/)) {
                 const itemId = parseInt(path.split('/')[2]);
                 const res = await fetch(`/api/catalog/${itemId}`);
-                if (!res.ok) return main.innerHTML = `<h2 style="color: red;">Item not found</h2>`;
+                if (!res.ok) return main.innerHTML = `<h2 class="page-title">Item not found</h2>`;
                 const { item, owners } = await res.json();
 
                 const publicCopies = item.total_copies - 1;
-                let typeLabel = (item.item_type === 'Limited' || item.item_type === 'LimitedU') ? `${item.item_type} (${publicCopies} total copies)` : '';
+                let typeLabel = (item.item_type === 'Limited' || item.item_type === 'LimitedU') ? `${item.item_type === 'LimitedU' ? 'Limited U' : 'Limited'} · ${publicCopies.toLocaleString()} copies` : '';
                 let isSoldOut = item.copies_left <= 0;
 
                 let ownersHtml = owners.map(o => {
-                    let serialText = o.username === 'ROBLOX' ? 'Serial N/A' : `Serial #${o.serial_number} of ${publicCopies}`;
+                    let serialText = o.username === 'ROBLOX' ? '' : `<span class="serial">#${o.serial_number} / ${publicCopies}</span>`;
                     let verifiedIcon = o.is_verified ? `<i class="fa-solid fa-circle-check verified-badge"></i>` : '';
                     return `
                     <div class="owner-row">
                         <div class="owner-left">
-                            <img src="https://www.roblox.com/headshot-thumbnail/image?userId=1&width=50&height=50&format=png" class="owner-avatar">
+                            <img src="https://www.roblox.com/headshot-thumbnail/image?userId=1&width=50&height=50&format=png" class="owner-avatar" alt="">
                             <div class="owner-info">
-                                <span class="owner-name">${o.username} ${verifiedIcon}</span>
-                                <span class="owner-serial">${serialText}</span>
+                                <span class="owner-name">${escapeHtml(o.username)} ${verifiedIcon}</span>
+                                ${serialText}
                             </div>
                         </div>
                         <div class="owner-right">
@@ -833,13 +921,13 @@
 
                 main.innerHTML = `
                 <div class="item-detail-container">
-                    <img src="${item.asset_image}" class="item-detail-img">
+                    <img src="${escapeHtml(item.asset_image)}" class="item-detail-img" alt="">
                     <div class="item-detail-info">
-                        <h1 class="item-detail-title">${item.custom_name}</h1>
-                        ${typeLabel ? `<p style="color: var(--primary); font-weight: bold; margin-bottom: 10px;">${typeLabel}</p>` : ''}
-                        <p class="item-detail-desc">${item.description}</p>
-                        <p style="font-size: 24px; color: var(--primary); margin-bottom: 20px;">Original Price: <i class="fa-solid fa-coins"></i> ${item.price === 0 ? 'FREE' : item.price.toLocaleString()}</p>
-                        <button class="buy-btn ${isSoldOut ? 'soldout' : ''}" onclick="${isSoldOut ? '' : `openBuyModal(${item.id})`}">${isSoldOut ? 'Sold Out' : 'Buy Item'}</button>
+                        <h1 class="item-detail-title">${escapeHtml(item.custom_name)}</h1>
+                        ${typeLabel ? `<p class="item-detail-type">${typeLabel}</p>` : ''}
+                        <p class="item-detail-desc">${escapeHtml(item.description)}</p>
+                        <p class="item-detail-price"><small>Original price</small>${item.price === 0 ? 'Free' : `<i class="fa-solid fa-coins"></i> ${item.price.toLocaleString()}`}</p>
+                        <button class="buy-btn ${isSoldOut ? 'soldout' : ''}" ${isSoldOut ? 'disabled' : `onclick="openBuyModal(${item.id})"`}>${isSoldOut ? 'Sold out' : 'Buy'}</button>
                     </div>
                 </div>
                 <div class="owners-list"><h3>Owners</h3>${ownersHtml}</div>`;
@@ -849,7 +937,7 @@
             else if (path.match(/^\/users\/\d+\/profile$/)) {
                 const userId = parseInt(path.split('/')[2]);
                 const res = await fetch(`/api/user/${userId}`);
-                if (!res.ok) return main.innerHTML = `<h2 style="color: red;">User not found</h2>`;
+                if (!res.ok) return main.innerHTML = `<h2 class="page-title">User not found</h2>`;
                 const u = (await res.json()).user;
                 renderProfilePage(main, u, u.id === currentUser.id);
             }
@@ -871,137 +959,162 @@
                 <p class="about-text">
                     Moneyium isn't a public revival; it's my personal sandbox. My goal was to prove to myself that I could build a full-stack economy with serial numbers, trading, and custom avatars. I wanted to level up my coding skills and show that a 15-year-old can build a real, functioning web application.
                 </p>
-                <p class="about-text" style="color: var(--primary); font-weight: bold; text-align: right; margin-top: 40px;">
+                <p class="about-text about-sign">
                     — Money (Qrdz0)
                 </p>
             </div>`;
         }
 
-        function renderHomePage(container) {
+        function postHtml(p) {
+            const name = escapeHtml(p.username);
+            return `
+                    <div class="feed-card" data-post-id="${Number(p.id)}">
+                        <div class="post">
+                            <div class="post-meta">
+                                <div class="post-avatar">${name.charAt(0).toUpperCase()}</div>
+                                <div>
+                                    <div class="post-author">${name}${p.is_verified ? ' <i class="fa-solid fa-circle-check verified-badge" title="Verified"></i>' : ''}</div>
+                                    <div class="post-time">${timeAgo(p.timestamp.replace(' ', 'T') + 'Z')}</div>
+                                </div>
+                            </div>
+                            <div class="post-text">${escapeHtml(p.body)}</div>
+                        </div>
+                    </div>`;
+        }
+
+        // Inserts a post at the top of the feed if the feed is on screen and does not already show it.
+        function addPostToFeed(p) {
+            const list = document.getElementById('feed-list');
+            if (!list || list.querySelector(`[data-post-id="${Number(p.id)}"]`)) return;
+            list.querySelector('.empty')?.remove();
+            list.insertAdjacentHTML('afterbegin', postHtml(p));
+        }
+
+        async function submitPost() {
+            const box = document.getElementById('post-input');
+            const body = box.value.trim();
+            if (!body) return box.focus();
+            const res = await fetch('/api/posts', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ body }) });
+            const data = await res.json();
+            if (!res.ok) return alert(data.error);
+            box.value = '';
+            addPostToFeed(data.post);
+        }
+
+        async function renderHomePage(container) {
             container.innerHTML = `
             <div class="home-wrapper">
-                <!-- MAIN FEED -->
                 <div class="feed-column">
                     <div class="feed-card">
                         <div class="feed-header">
-                            <div class="feed-title">Community Feed</div>
+                            <div class="feed-title">Community feed</div>
                         </div>
                         <div class="post-box">
-                            <textarea placeholder="Share an update with the community..."></textarea>
-                            <button class="post-btn">Post Update</button>
+                            <textarea id="post-input" maxlength="280" placeholder="Share an update" aria-label="Share an update"></textarea>
+                            <button class="post-btn" onclick="submitPost()">Post</button>
                         </div>
                     </div>
-
-                    <!-- Mock Post 1 -->
-                    <div class="feed-card">
-                        <div class="post">
-                            <div class="post-meta">
-                                <div class="post-avatar"></div>
-                                <div>
-                                    <div class="post-author">skel <i class="fa-solid fa-circle-check" style="color: var(--verified); font-size: 12px;"></i></div>
-                                    <div class="post-time">2 minutes ago</div>
-                                </div>
-                            </div>
-                            <div class="post-text">Just bought a limited! Dominus Aureus #2 is finally mine. The collection grows.</div>
-                            <div class="post-attachment">
-                                <img src="https://tr.rbxcdn.com/180DAY-9b8032a9f54c4054c8f2f5e5a3a4f6c9/420/420/Hat/Png/noFilter">
-                                <div class="attachment-info">
-                                    <h5>Dominus Aureus</h5>
-                                    <p>Serial #2 of 25 · Paid R$ 12,500</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Mock Post 2 -->
-                    <div class="feed-card">
-                        <div class="post">
-                            <div class="post-meta">
-                                <div class="post-avatar"></div>
-                                <div>
-                                    <div class="post-author">hop</div>
-                                    <div class="post-time">18 minutes ago</div>
-                                </div>
-                            </div>
-                            <div class="post-text">Reached 10,000 Robux! Thank you to everyone who traded with me this week.</div>
-                        </div>
-                    </div>
+                    <div id="feed-list" style="display: flex; flex-direction: column; gap: 16px;"></div>
                 </div>
 
-                <!-- RIGHT SIDEBAR -->
                 <div class="right-column">
                     <div class="side-card">
-                        <div class="side-header">Events <span>VIEW ALL</span></div>
+                        <div class="side-header">Events <span>View all</span></div>
                         <div class="event-item">
-                            <div class="event-date"><h4>28</h4><p>OCT</p></div>
+                            <div class="event-date"><h4>28</h4><p>Oct</p></div>
                             <div class="event-info">
                                 <h5>Midnight Limited Drop</h5>
-                                <p>8:00 PM · Serialized limiteds hit the catalog.</p>
+                                <p>8:00 PM · Serialized limiteds hit the catalog</p>
                             </div>
                         </div>
                         <div class="event-item">
-                            <div class="event-date"><h4>31</h4><p>OCT</p></div>
+                            <div class="event-date"><h4>31</h4><p>Oct</p></div>
                             <div class="event-info">
                                 <h5>Halloween Trade Night</h5>
-                                <p>6:00 PM · Trade Hub · Double value trades.</p>
+                                <p>6:00 PM · Trade hub · Double value trades</p>
                             </div>
                         </div>
                         <div class="event-item">
-                            <div class="event-date"><h4>02</h4><p>NOV</p></div>
+                            <div class="event-date"><h4>02</h4><p>Nov</p></div>
                             <div class="event-info">
                                 <h5>Golden Vault Restock</h5>
-                                <p>12:00 PM · 50 new copies with fresh serials.</p>
+                                <p>12:00 PM · 50 new copies with fresh serials</p>
                             </div>
                         </div>
                     </div>
 
                     <div class="side-card">
-                        <div class="side-header">Friends <span>3 ONLINE</span></div>
+                        <div class="side-header">Friends <span>3 online</span></div>
                         <div class="friend-item">
-                            <div class="friend-avatar"><i class="fa-solid fa-user"></i></div>
+                            <div class="friend-avatar">S</div>
                             <div class="friend-info"><h5>skel</h5><p>Trading · 3 listings</p></div>
                         </div>
                         <div class="friend-item">
-                            <div class="friend-avatar"><i class="fa-solid fa-user"></i></div>
-                            <div class="friend-info"><h5>hop</h5><p>In Catalog</p></div>
+                            <div class="friend-avatar">H</div>
+                            <div class="friend-info"><h5>hop</h5><p>In catalog</p></div>
                         </div>
                         <div class="friend-item">
-                            <div class="friend-avatar"><i class="fa-solid fa-user"></i></div>
-                            <div class="friend-info"><h5>nyx</h5><p>In Trade Hub</p></div>
+                            <div class="friend-avatar">N</div>
+                            <div class="friend-info"><h5>nyx</h5><p>In trade hub</p></div>
                         </div>
                     </div>
 
                     <div class="side-card">
-                        <div class="side-header">Hexium Blog <span>ALL POSTS</span></div>
-                        <div style="margin-bottom: 15px;">
-                            <div style="color: #888; font-size: 10px; text-transform: uppercase; margin-bottom: 3px;">Update</div>
-                            <div style="color: var(--primary); font-size: 13px; font-weight: bold; margin-bottom: 3px;">Serial Numbers 2.0 is live</div>
-                            <div style="color: #666; font-size: 11px;">2 hours ago</div>
+                        <div class="side-header">Hexium blog <span>All posts</span></div>
+                        <div class="blog-item">
+                            <small>Update</small>
+                            <div>Serial Numbers 2.0 is live</div>
+                            <small>2 hours ago</small>
                         </div>
-                        <div>
-                            <div style="color: #888; font-size: 10px; text-transform: uppercase; margin-bottom: 3px;">Event</div>
-                            <div style="color: var(--primary); font-size: 13px; font-weight: bold; margin-bottom: 3px;">Season 1: The Golden Vault</div>
-                            <div style="color: #666; font-size: 11px;">Yesterday</div>
+                        <div class="blog-item">
+                            <small>Event</small>
+                            <div>Season 1: The Golden Vault</div>
+                            <small>Yesterday</small>
                         </div>
                     </div>
                 </div>
             </div>`;
+
+            const res = await fetch('/api/feed');
+            const list = document.getElementById('feed-list');
+            if (!list) return; // navigated away while loading
+            const { posts = [] } = res.ok ? await res.json() : {};
+            list.innerHTML = posts.length ? posts.map(postHtml).join('') : '<p class="empty">No posts yet</p>';
+        }
+
+        // Realtime: trade requests and new feed posts arrive over Socket.io.
+        function showToast(text) {
+            const t = document.getElementById('toast');
+            t.textContent = text;
+            t.classList.add('show');
+            clearTimeout(showToast.timer);
+            showToast.timer = setTimeout(() => t.classList.remove('show'), 4000);
+        }
+
+        function connectRealtime() {
+            if (typeof io !== 'function') return;
+            const socket = io();
+            socket.on('trade:new', ({ from }) => {
+                showToast(`New trade request from ${from}`);
+                if (location.pathname === '/trade') handleRouting();
+            });
+            socket.on('post:new', addPostToFeed);
         }
 
         async function renderGamesPage(container) {
             const res = await fetch('/api/games');
             const games = await res.json();
 
-            let html = `<h2 style="color: var(--primary); width: 100%; max-width: 900px;">Games</h2>`;
+            let html = `<h2 class="page-title">Games</h2>`;
             
             if (games.length === 0) {
-                html += `<p style="color: #aaa; margin-top: 20px;">No games have been uploaded yet.</p>`;
+                html += `<p class="page-title empty" style="font-size: 14px;">No games uploaded yet</p>`;
             } else {
                 html += `<div class="grid">${games.map(g => `
-                    <div class="item-card" onclick="window.open('${g.game_url}', '_blank')">
-                        <img src="${g.thumbnail}">
-                        <p style="color: var(--primary); font-weight: bold;">${g.name}</p>
-                        <p style="font-size: 12px; color: #888;">By ${g.creator_name}</p>
+                    <div class="item-card" onclick="window.open(${escapeHtml(JSON.stringify(String(g.game_url)))}, '_blank', 'noopener')">
+                        <img src="${escapeHtml(g.thumbnail)}" alt="">
+                        <p class="item-name">${escapeHtml(g.name)}</p>
+                        <p class="item-meta">By ${escapeHtml(g.creator_name)}</p>
                     </div>
                 `).join('')}</div>`;
             }
@@ -1098,35 +1211,40 @@
                 <rect x="92" y="84" width="16" height="10" fill="#164a7c"></rect>
             </svg>`;
 
-        const RENDER_PLACEHOLDER = `<div class="paper-doll">${R6_BASE_AVATAR}</div>
-            <div class="avatar-render-note">3D render unavailable — showing placeholder figure.</div>`;
+        const FALLBACK_NOTES = {
+            'nothing-equipped': 'Default avatar · equip an item to change it',
+            unavailable: 'Render unavailable right now · showing the default avatar',
+        };
+        const defaultAvatar = reason => `<div class="paper-doll">${R6_BASE_AVATAR}</div>
+            <div class="avatar-render-note">${FALLBACK_NOTES[reason] || FALLBACK_NOTES.unavailable}</div>`;
+        const RENDER_TIMEOUT_MS = 10000; // slow connections get the default avatar instead of an endless skeleton
 
         function renderAvatarEditor(container) {
             const equipped = currentInventory.filter(i => i.is_wearing === 1);
 
             container.innerHTML = `
-            <h2 style="color: var(--primary); width: 100%; max-width: 1000px; margin-bottom: 10px;">Avatar Editor</h2>
+            <h2 class="page-title">Avatar</h2>
             <div class="avatar-layout">
                 <div class="avatar-left">
                     <div class="avatar-preview" id="avatar-preview">
-                        <div class="avatar-spinner" id="avatar-spinner">
-                            <div class="spinner-ring"></div>
-                            <p>Rendering 3D avatar…</p>
+                        <div class="avatar-skeleton" id="avatar-skeleton" role="status">
+                            <span class="sk-head"></span><span class="sk-body"></span><span class="sk-legs"></span>
+                            <p>Loading your avatar</p>
                         </div>
                     </div>
-                    <div style="margin-top: 15px; color: var(--primary); font-weight: bold; font-size: 14px;">Currently Wearing</div>
+                    <div class="wearing-title">Wearing</div>
                     <div class="wearing-list" id="wearing-list">
-                        ${equipped.length === 0 ? '<p style="color: #555; font-size: 12px;">No items equipped.</p>' : equipped.map(item => `
+                        ${equipped.length === 0 ? '<p class="empty" style="font-size: 13px;">Nothing equipped</p>' : equipped.map(item => `
                             <div class="wearing-slot"><img src="${escapeHtml(item.asset_image)}" alt="" onerror="this.style.display='none'"></div>
                         `).join('')}
                     </div>
                 </div>
                 <div class="avatar-right">
                     <div class="inventory-tabs"><div class="inv-tab active">Recent</div><div class="inv-tab">Clothing</div><div class="inv-tab">Body</div></div>
-                    <p style="color: #aaa; font-size: 14px; margin-bottom: 10px;">Click an item to equip/unequip it.</p>
+                    <p class="hint">Click an item to equip or remove it</p>
                     <div class="small-grid">
                         ${currentInventory.map(item => `
-                            <div class="small-item" onclick="toggleEquip(${Number(item.id)}, ${Number(item.is_wearing)})" style="border: ${Number(item.is_wearing) === 1 ? '2px solid var(--primary)' : '1px solid var(--border)'}">
+                            <div class="small-item ${Number(item.is_wearing) === 1 ? 'equipped' : ''}" onclick="toggleEquip(${Number(item.id)}, ${Number(item.is_wearing)})">
                                 <img src="${escapeHtml(item.asset_image)}" alt="">
                                 <p>${escapeHtml(item.custom_name)}</p>
                             </div>
@@ -1140,32 +1258,30 @@
 
         async function loadAvatarRender() {
             const preview = document.getElementById('avatar-preview');
-            const spinner = document.getElementById('avatar-spinner');
             if (!preview || !currentUser) return;
+            const showDefault = reason => { if (preview.isConnected) preview.innerHTML = defaultAvatar(reason); };
 
-            let imageUrl = null;
+            let data = {};
             try {
                 // cache-buster so an equip/unequip re-render always shows a fresh render
-                const res = await fetch(`/api/user/${currentUser.id}/avatar-render?_=${Date.now()}`);
-                if (res.ok) imageUrl = (await res.json()).imageUrl;
-            } catch { /* fall back to placeholder below */ }
+                const res = await fetch(`/api/user/${currentUser.id}/avatar-render?_=${Date.now()}`,
+                    { signal: AbortSignal.timeout(RENDER_TIMEOUT_MS) });
+                if (res.ok) data = await res.json();
+            } catch { /* timeout or network error: default avatar below */ }
 
-            if (!imageUrl) {
-                preview.innerHTML = RENDER_PLACEHOLDER;
-                return;
-            }
+            if (!data.imageUrl) return showDefault(data.fallback);
 
             const img = new Image();
             img.className = 'avatar-render-img';
-            img.alt = '3D avatar render';
+            img.alt = 'Your avatar';
+            const giveUp = setTimeout(() => { img.onload = img.onerror = null; showDefault('unavailable'); }, RENDER_TIMEOUT_MS);
             img.onload = () => {
-                if (spinner) spinner.remove();
+                clearTimeout(giveUp);
+                document.getElementById('avatar-skeleton')?.remove();
                 img.classList.add('loaded');
             };
-            img.onerror = () => {
-                preview.innerHTML = RENDER_PLACEHOLDER;
-            };
-            img.src = imageUrl;
+            img.onerror = () => { clearTimeout(giveUp); showDefault('unavailable'); };
+            img.src = data.imageUrl;
             preview.appendChild(img);
         }
 
@@ -1177,32 +1293,32 @@
         }
 
         function renderCatalog(container, items) {
-            container.innerHTML = `<h2 style="color: var(--primary); width: 100%; max-width: 900px;">Catalog</h2><div class="grid">${items.map(item => `
-                <div class="item-card" onclick="navigateTo('/catalog/${item.id}/${slugify(item.custom_name)}')">
-                    <img src="${item.asset_image}">
-                    <p>${item.custom_name}</p>
-                    <p class="item-price"><i class="fa-solid fa-coins"></i> ${item.price === 0 ? 'FREE' : item.price.toLocaleString()} ${item.item_type !== 'None' ? '(Limited)' : ''}</p>
-                    ${item.copies_left <= 0 ? '<span style="color:#d32f2f; font-size:12px; font-weight:bold;">SOLD OUT</span>' : ''}
+            container.innerHTML = `<h2 class="page-title">Catalog</h2><div class="grid">${items.map(item => `
+                <div class="item-card" tabindex="0" onclick="navigateTo('/catalog/${item.id}/${slugify(item.custom_name)}')" onkeydown="if (event.key === 'Enter') this.click()">
+                    <img src="${escapeHtml(item.asset_image)}" alt="">
+                    <p class="item-name" title="${escapeHtml(item.custom_name)}">${escapeHtml(item.custom_name)}</p>
+                    <p class="item-price">${item.price === 0 ? 'Free' : `<i class="fa-solid fa-coins"></i>${item.price.toLocaleString()}`}
+                        ${item.copies_left <= 0 ? '<span class="item-tag out">Sold out</span>' : item.item_type !== 'None' ? '<span class="item-tag">Limited</span>' : ''}</p>
                 </div>
             `).join('')}</div>`;
         }
 
         function renderInventory(container, items, category) {
             let filtered = category !== 'All' ? items.filter(i => i.category === category) : items;
-            container.innerHTML = `<h2 style="color: var(--primary); width: 100%; max-width: 900px;">Your Inventory</h2><div class="grid">${filtered.length === 0 ? '<p style="color: #aaa;">No items found.</p>' : filtered.map(item => `
-                <div class="item-card">
-                    <img src="${item.asset_image}">
-                    <p>${item.custom_name}</p>
-                    ${item.serial_number > 0 ? `<p style="color:var(--primary); font-size:12px; font-weight:bold;">#${item.serial_number}</p>` : ''}
-                    <button class="sell-btn" onclick="sellItem(${item.id})">Sell for R$ ${item.price}</button>
+            container.innerHTML = `<h2 class="page-title">Inventory</h2><div class="grid">${filtered.length === 0 ? '<p class="empty">No items in this category</p>' : filtered.map(item => `
+                <div class="item-card" style="cursor: default;">
+                    <img src="${escapeHtml(item.asset_image)}" alt="">
+                    <p class="item-name" title="${escapeHtml(item.custom_name)}">${escapeHtml(item.custom_name)}</p>
+                    ${item.serial_number > 0 ? `<p><span class="serial">#${item.serial_number}</span></p>` : ''}
+                    <button class="sell-btn" onclick="sellItem(${item.id})">Sell for R$ ${item.price.toLocaleString()}</button>
                 </div>
             `).join('')}</div>`;
         }
 
         async function sellItem(itemId) {
-            if(!confirm("Are you sure you want to sell this item?")) return;
+            if (!confirm("Sell this item?")) return;
             const res = await fetch('/api/sell-item', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ itemId }) });
-            if ((await res.json()).success) init(); else alert("Error selling item.");
+            if ((await res.json()).success) init(); else alert("Could not sell this item");
         }
 
         function filterCategory(cat) {
@@ -1215,7 +1331,7 @@
         function openBuyModal(itemId) {
             currentItemToBuy = currentCatalog.find(i => i.id === itemId);
             document.getElementById('modal-item-name').innerText = currentItemToBuy.custom_name;
-            document.getElementById('modal-item-price').innerText = currentItemToBuy.price === 0 ? 'FREE' : currentItemToBuy.price.toLocaleString();
+            document.getElementById('modal-item-price').innerText = currentItemToBuy.price === 0 ? 'Free' : currentItemToBuy.price.toLocaleString();
             document.getElementById('modal-item-img').src = currentItemToBuy.asset_image;
             document.getElementById('modal-overlay').classList.add('active');
             if (currentUser.robux < currentItemToBuy.price) {
@@ -1239,20 +1355,19 @@
 
         async function confirmPurchase() {
             const res = await fetch('/api/buy-item', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ itemId: currentItemToBuy.id }) });
-            if ((await res.json()).success) { closeModal(); init(); } else { alert("Error purchasing."); }
+            if ((await res.json()).success) { closeModal(); init(); } else { alert("Purchase failed"); }
         }
 
         async function renderTradePage(container) {
             const res = await fetch('/api/trade/pending');
             const trades = await res.json();
 
-            let html = `<h2 style="color: var(--primary); width: 100%; max-width: 800px;">Trade Hub</h2>
+            let html = `<h2 class="page-title" style="max-width: 960px;">Trades</h2>
             <div class="trade-container">
-                <button class="btn-primary" style="margin-bottom: 20px; padding: 10px 20px;" onclick="initiateTrade()">Create New Trade</button>
-                <h3 style="color: var(--primary); margin-bottom: 15px;">Pending Trades</h3>`;
+                <div class="trade-toolbar"><h3>Pending</h3><button class="btn-primary" onclick="initiateTrade()">New trade</button></div>`;
 
             if (trades.length === 0) {
-                html += `<p style="color: #aaa;">You have no pending trades.</p>`;
+                html += `<p class="empty">No pending trades</p>`;
             } else {
                 trades.forEach(t => {
                     const isReceiver = t.receiver_id === currentUser.id;
@@ -1262,15 +1377,15 @@
                     html += `
                     <div class="trade-card">
                         <div class="trade-info">
-                            <h4>${role} ${otherPerson}</h4>
-                            <p>They are offering items + R$ ${isReceiver ? t.sender_robux : t.receiver_robux}</p>
-                            <p>You are offering items + R$ ${isReceiver ? t.receiver_robux : t.sender_robux}</p>
+                            <h4>${role} ${escapeHtml(otherPerson)}</h4>
+                            <p>They offer ${itemCount(isReceiver ? t.sender_items : t.receiver_items)} + R$ ${(isReceiver ? t.sender_robux : t.receiver_robux).toLocaleString()}</p>
+                            <p>You offer ${itemCount(isReceiver ? t.receiver_items : t.sender_items)} + R$ ${(isReceiver ? t.receiver_robux : t.sender_robux).toLocaleString()}</p>
                         </div>
                         <div class="trade-actions">
                             ${isReceiver ? `
                                 <button class="btn-accept" onclick="respondTrade(${t.id}, 'accept')">Accept</button>
                                 <button class="btn-decline" onclick="respondTrade(${t.id}, 'decline')">Decline</button>
-                            ` : `<span style="color: #aaa;">Waiting for response...</span>`}
+                            ` : `<span class="waiting">Waiting for reply</span>`}
                         </div>
                     </div>`;
                 });
@@ -1278,6 +1393,8 @@
             html += `</div>`;
             container.innerHTML = html;
         }
+
+        const itemCount = json => { const n = JSON.parse(json || '[]').length; return `${n} item${n === 1 ? '' : 's'}`; };
 
         function initiateTrade(targetUsername = '') {
             // Opens the dark-mode trade modal instead of the old prompt() flow.
@@ -1287,12 +1404,14 @@
 
             const grid = document.getElementById('trade-item-grid');
             grid.innerHTML = currentInventory.map(item => `
-                <div class="trade-item" id="trade-item-${item.id}" onclick="toggleTradeItem(${item.id})">
+                <div class="trade-item" id="trade-item-${item.id}" tabindex="0" onclick="toggleTradeItem(${item.id})" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
                     <img src="${escapeHtml(item.asset_image)}" alt="">
                     <p>${escapeHtml(item.custom_name)}</p>
                 </div>
             `).join('');
 
+            if (!currentInventory.length) grid.innerHTML = '<p class="empty" style="grid-column: 1 / -1; padding: 8px;">You have no items to offer</p>';
+            updateTradeSummary();
             document.getElementById('modal-trade').classList.remove('hidden');
             document.getElementById('modal-overlay').classList.add('active');
         }
@@ -1306,14 +1425,20 @@
                 selectedTradeItems.push(itemId);
                 el.classList.add('selected');
             }
+            updateTradeSummary();
+        }
+
+        function updateTradeSummary() {
+            const n = selectedTradeItems.length;
+            document.getElementById('trade-summary').innerText = n ? `${n} item${n === 1 ? '' : 's'} selected` : 'No items selected';
         }
 
         async function submitTrade() {
             const receiverName = document.getElementById('trade-receiver').value;
             const robux = parseInt(document.getElementById('trade-robux').value) || 0;
 
-            if (!receiverName) return alert("Please enter a username.");
-            if (robux > currentUser.robux) return alert("You don't have that many Robux.");
+            if (!receiverName) return alert("Enter a username");
+            if (robux > currentUser.robux) return alert("You don't have that many Robux");
 
             const res = await fetch('/api/trade/send', {
                 method: 'POST',
@@ -1328,7 +1453,7 @@
             const data = await res.json();
             if (data.success) { 
                 closeModal(); 
-                alert("Trade sent!"); 
+                showToast("Trade sent"); 
                 handleRouting(); 
             } else { 
                 alert(data.error); 

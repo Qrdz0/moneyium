@@ -12,6 +12,8 @@ const rateLimit = require('express-rate-limit');
 const axios = require('axios');
 const path = require('path');
 const crypto = require('crypto');
+const http = require('http');
+const { Server } = require('socket.io');
 
 // ─── ENV + STARTUP GUARD ───────────────────────────────────────────────
 const PORT = parseInt(process.env.PORT, 10) || 3000;
@@ -56,13 +58,14 @@ app.use((req, res, next) => {
 });
 
 // Rate limiters
-const authLimiter    = rateLimit({ windowMs: 15 * 60 * 1000, max: 20,  standardHeaders: true, legacyHeaders: false,
+const skipInTests = () => NODE_ENV === 'test';
+const authLimiter    = rateLimit({ skip: skipInTests, windowMs: 15 * 60 * 1000, max: 20,  standardHeaders: true, legacyHeaders: false,
                                    message: { error: 'Too many attempts. Try again later.' } });
-const tradeLimiter   = rateLimit({ windowMs: 60 * 1000,      max: 30,  standardHeaders: true, legacyHeaders: false });
-const writeLimiter   = rateLimit({ windowMs: 60 * 1000,      max: 60,  standardHeaders: true, legacyHeaders: false });
-const adminLimiter   = rateLimit({ windowMs: 60 * 1000,      max: 60,  standardHeaders: true, legacyHeaders: false });
+const tradeLimiter   = rateLimit({ skip: skipInTests, windowMs: 60 * 1000,      max: 30,  standardHeaders: true, legacyHeaders: false });
+const writeLimiter   = rateLimit({ skip: skipInTests, windowMs: 60 * 1000,      max: 60,  standardHeaders: true, legacyHeaders: false });
+const adminLimiter   = rateLimit({ skip: skipInTests, windowMs: 60 * 1000,      max: 60,  standardHeaders: true, legacyHeaders: false });
 
-app.use(session({
+const sessionMiddleware = session({
   secret: SESSION_SECRET,
   resave: false,
   saveUninitialized: false,
@@ -73,10 +76,23 @@ app.use(session({
     secure: IS_PROD,                       // requires HTTPS in production
     maxAge: SESSION_TTL_HOURS * 60 * 60 * 1000,
   },
-}));
+});
+app.use(sessionMiddleware);
+
+// ─── REALTIME ──────────────────────────────────────────────────────────
+// Sockets reuse the login session: only signed-in users join rooms.
+const server = http.createServer(app);
+const io = new Server(server);
+io.engine.use(sessionMiddleware);
+io.on('connection', socket => {
+  const userId = socket.request.session?.userId;
+  if (!userId) return socket.disconnect(true);
+  socket.join(`user:${userId}`);
+  socket.join('feed');
+});
 
 // ─── DATABASE ──────────────────────────────────────────────────────────
-const db = new sqlite3.Database('./database.db');
+const db = new sqlite3.Database(process.env.DB_PATH || './database.db');
 
 const dbRun = (sql, params = []) => new Promise((resolve, reject) => {
   db.run(sql, params, function (err) {
@@ -105,6 +121,26 @@ async function transaction(fn) {
   }
 }
 
+// ─── BUFFS ─────────────────────────────────────────────────────────────
+const XP_PER_ACTION = 10;     // per purchase or accepted trade
+const XP_PER_LEVEL = 100;     // level = floor(xp / 100) + 1
+const PREMIUM_SELL_MULTIPLIER = 1.5;
+
+// Call inside a transaction. SQLite evaluates the SET list with the old xp, so level uses xp + amount.
+const grantXp = (userId, amount = XP_PER_ACTION) => dbRun(
+  `UPDATE users SET xp = xp + ?, level = (xp + ?) / ${XP_PER_LEVEL} + 1 WHERE id = ?`,
+  [amount, amount, userId]
+);
+
+async function hasPremium(userId) {
+  const row = await dbGet(
+    `SELECT 1 AS active FROM users
+     WHERE id = ? AND premium_until IS NOT NULL AND datetime(premium_until) > datetime('now')`,
+    [userId]
+  );
+  return Boolean(row);
+}
+
 // ─── VALIDATION ────────────────────────────────────────────────────────
 const isValidUsername = u => typeof u === 'string' && /^[A-Za-z0-9_]{3,20}$/.test(u);
 const isValidPassword = p => typeof p === 'string' && p.length >= 8 && p.length <= 128;
@@ -122,7 +158,7 @@ async function authenticate(req, res, next) {
   if (!req.session.userId) return res.status(401).json({ error: 'Not logged in' });
   try {
     const user = await dbGet(
-      'SELECT id, username, robux, tix, is_admin, can_upload, bio, rap, is_verified FROM users WHERE id = ?',
+      'SELECT id, username, robux, tix, is_admin, can_upload, bio, rap, is_verified, xp, level, premium_until FROM users WHERE id = ?',
       [req.session.userId]
     );
     if (!user) {
@@ -149,10 +185,15 @@ async function setupDatabase() {
     robux INTEGER DEFAULT 100, tix INTEGER DEFAULT 0,
     is_admin INTEGER DEFAULT 0, can_upload INTEGER DEFAULT 0,
     bio TEXT DEFAULT 'Welcome to my profile!', rap INTEGER DEFAULT 0,
-    is_verified INTEGER DEFAULT 0, tos_accepted_at DATETIME
+    is_verified INTEGER DEFAULT 0, tos_accepted_at DATETIME,
+    xp INTEGER DEFAULT 0, level INTEGER DEFAULT 1, premium_until DATETIME
   )`);
-  // Migration for pre-consent databases.
-  await dbRun(`ALTER TABLE users ADD COLUMN tos_accepted_at DATETIME`).catch(() => {});
+  // Migrations for older databases: add any column that is missing.
+  const userCols = (await dbAll(`PRAGMA table_info(users)`)).map(c => c.name);
+  for (const [col, def] of [['tos_accepted_at', 'DATETIME'], ['xp', 'INTEGER DEFAULT 0'],
+                            ['level', 'INTEGER DEFAULT 1'], ['premium_until', 'DATETIME']]) {
+    if (!userCols.includes(col)) await dbRun(`ALTER TABLE users ADD COLUMN ${col} ${def}`);
+  }
   await dbRun(`CREATE TABLE IF NOT EXISTS catalog (
     id INTEGER PRIMARY KEY AUTOINCREMENT, asset_id TEXT, custom_name TEXT,
     asset_image TEXT, description TEXT, price INTEGER DEFAULT 10,
@@ -175,6 +216,10 @@ async function setupDatabase() {
     sender_items TEXT, receiver_items TEXT,
     sender_robux INTEGER DEFAULT 0, receiver_robux INTEGER DEFAULT 0,
     status TEXT DEFAULT 'pending', timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+  )`);
+  await dbRun(`CREATE TABLE IF NOT EXISTS posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, body TEXT NOT NULL,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
   await dbRun(`CREATE TABLE IF NOT EXISTS games (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT,
@@ -278,7 +323,10 @@ app.get('/api/user', authenticate, async (req, res, next) => {
        JOIN catalog c ON i.catalog_id = c.id WHERE i.user_id = ?`,
       [req.user.id]
     );
-    res.json({ user: req.user, inventory: inv || [] });
+    res.json({
+      user: { ...req.user, premium: await hasPremium(req.user.id), xp_per_level: XP_PER_LEVEL },
+      inventory: inv || [],
+    });
   } catch (err) { next(err); }
 });
 
@@ -316,7 +364,7 @@ async function getAvatarThumbnail(robloxUserId) {
   try {
     const resp = await axios.get(
       `https://thumbnails.roblox.com/v1/users/avatar?userIds=${encodeURIComponent(key)}&size=420x420&format=Png&isCircular=false`,
-      { timeout: 8000 }
+      { timeout: 5000 }
     );
     // Response shape: { data: [ { imageUrl, state, error?, ... } ] }
     const entry = Array.isArray(resp.data?.data) ? resp.data.data[0] : null;
@@ -355,12 +403,15 @@ app.get('/api/user/:id/avatar-render', authenticate, async (req, res, next) => {
       .map(row => row.asset_id)
       .filter(isValidAssetId);
 
-    const imageUrl = await getAvatarThumbnail('1'); // placeholder: ROBLOX (id 1)
+    // Nothing equipped: skip the Roblox call, the client shows its built-in default avatar.
+    // Otherwise ROBLOX (id 1) stands in until real accounts are linked; null on timeout/error.
+    const imageUrl = equippedItems.length ? await getAvatarThumbnail('1') : null;
 
     res.json({
       imageUrl,                      // null → frontend shows its placeholder
       equippedAssetIds,              // real asset ids of worn items, ready for true rendering
       equipped: equippedItems || [],
+      fallback: imageUrl ? null : (equippedItems.length ? 'unavailable' : 'nothing-equipped'),
       renderedFor: { placeholder: true, robloxUserId: 1, reason: 'No Roblox account linked yet' },
     });
   } catch (err) { next(err); }
@@ -424,6 +475,7 @@ app.post('/api/buy-item', authenticate, writeLimiter, async (req, res, next) => 
       await dbRun(`UPDATE catalog SET copies_left = copies_left - 1 WHERE id = ?`, [itemId]);
       await dbRun(`INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, 'Purchase', ?, ?)`,
         [req.user.id, -item.price, item.id]);
+      await grantXp(req.user.id);
     });
 
     res.json({ success: true });
@@ -438,7 +490,7 @@ app.post('/api/sell-item', authenticate, writeLimiter, async (req, res, next) =>
     const { itemId } = req.body;
     if (!isValidId(itemId)) return res.status(400).json({ error: 'Invalid item' });
 
-    await transaction(async () => {
+    const payout = await transaction(async () => {
       const item = await dbGet(`SELECT * FROM catalog WHERE id = ?`, [itemId]);
       if (!item) throw { status: 404, message: 'Item not found' };
       const owned = await dbGet(
@@ -447,16 +499,23 @@ app.post('/api/sell-item', authenticate, writeLimiter, async (req, res, next) =>
       );
       if (!owned) throw { status: 400, message: "You don't own this" };
 
+      const isLimited = item.item_type === 'Limited' || item.item_type === 'LimitedU';
+      // Premium 1.5x applies to limiteds only, and that copy is retired instead of returning to the
+      // catalog. Otherwise buy-at-price / sell-at-1.5x would be an infinite Robux loop.
+      const boosted = isLimited && await hasPremium(req.user.id);
+      const payout = boosted ? Math.floor(item.price * PREMIUM_SELL_MULTIPLIER) : item.price;
+
       await dbRun(`DELETE FROM inventory WHERE id = ?`, [owned.id]);
-      await dbRun(`UPDATE users SET robux = robux + ? WHERE id = ?`, [item.price, req.user.id]);
-      await dbRun(`INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, 'Sale', ?, ?)`,
-        [req.user.id, item.price, item.id]);
-      if (item.item_type === 'Limited' || item.item_type === 'LimitedU') {
+      await dbRun(`UPDATE users SET robux = robux + ? WHERE id = ?`, [payout, req.user.id]);
+      await dbRun(`INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, ?, ?, ?)`,
+        [req.user.id, boosted ? 'Sale (Premium)' : 'Sale', payout, item.id]);
+      if (isLimited && !boosted) {
         await dbRun(`UPDATE catalog SET copies_left = copies_left + 1 WHERE id = ?`, [itemId]);
       }
+      return payout;
     });
 
-    res.json({ success: true });
+    res.json({ success: true, payout });
   } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
     next(err);
@@ -549,6 +608,7 @@ app.post('/api/trade/send', authenticate, tradeLimiter, async (req, res, next) =
        VALUES (?, ?, ?, '[]', ?, 0)`,
       [req.user.id, receiver.id, JSON.stringify(senderItems), senderRobux]
     );
+    io.to(`user:${receiver.id}`).emit('trade:new', { from: req.user.username });
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -615,20 +675,21 @@ app.post('/api/trade/respond', authenticate, tradeLimiter, async (req, res, next
       await dbRun(`UPDATE users SET robux = robux - ? WHERE id = ?`, [trade.receiver_robux, trade.receiver_id]);
       await dbRun(`UPDATE users SET robux = robux + ? WHERE id = ?`, [trade.receiver_robux, trade.sender_id]);
 
-      for (const id of sItems) {
-        await dbRun(
-          `UPDATE inventory SET user_id = ? WHERE user_id = ? AND catalog_id = ?`,
-          [trade.receiver_id, trade.sender_id, id]
+      // Move exactly one copy per promised item, not every copy the owner has.
+      const moveOne = async (from, to, id) => {
+        const { changes } = await dbRun(
+          `UPDATE inventory SET user_id = ?, is_wearing = 0
+           WHERE id = (SELECT id FROM inventory WHERE user_id = ? AND catalog_id = ? LIMIT 1)`,
+          [to, from, id]
         );
-      }
-      for (const id of rItems) {
-        await dbRun(
-          `UPDATE inventory SET user_id = ? WHERE user_id = ? AND catalog_id = ?`,
-          [trade.sender_id, trade.receiver_id, id]
-        );
-      }
+        if (!changes) throw { status: 400, message: 'A promised item is no longer available.' };
+      };
+      for (const id of sItems) await moveOne(trade.sender_id, trade.receiver_id, id);
+      for (const id of rItems) await moveOne(trade.receiver_id, trade.sender_id, id);
 
       await dbRun(`UPDATE trades SET status = 'accepted' WHERE id = ?`, [tradeId]);
+      await grantXp(trade.sender_id);
+      await grantXp(trade.receiver_id);
       await dbRun(
         `INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, 'Trade Sent', ?, 'N/A')`,
         [trade.sender_id, -trade.sender_robux]
@@ -644,6 +705,27 @@ app.post('/api/trade/respond', authenticate, tradeLimiter, async (req, res, next
     if (err.status) return res.status(err.status).json({ error: err.message });
     next(err);
   }
+});
+
+// ─── FEED ──────────────────────────────────────────────────────────────
+const FEED_SQL = `SELECT p.id, p.body, p.timestamp, u.username, u.is_verified
+                  FROM posts p JOIN users u ON u.id = p.user_id`;
+
+app.get('/api/feed', authenticate, async (req, res, next) => {
+  try {
+    res.json({ posts: await dbAll(`${FEED_SQL} ORDER BY p.id DESC LIMIT 50`) });
+  } catch (err) { next(err); }
+});
+
+app.post('/api/posts', authenticate, writeLimiter, async (req, res, next) => {
+  try {
+    const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
+    if (!body || body.length > 280) return res.status(400).json({ error: 'Post must be 1–280 characters.' });
+    const { lastID } = await dbRun(`INSERT INTO posts (user_id, body) VALUES (?, ?)`, [req.user.id, body]);
+    const post = await dbGet(`${FEED_SQL} WHERE p.id = ?`, [lastID]);
+    io.to('feed').emit('post:new', post);
+    res.json({ success: true, post });
+  } catch (err) { next(err); }
 });
 
 // ─── ADMIN ─────────────────────────────────────────────────────────────
@@ -670,11 +752,13 @@ app.post('/api/admin/give-currency', authenticate, requireAdmin, adminLimiter, a
       return res.status(400).json({ error: 'Invalid input' });
     }
     // Whitelisted above — safe to interpolate.
-    await dbRun(`UPDATE users SET ${currency} = ${currency} + ? WHERE id = ?`, [Number(amount), Number(userId)]);
-    await dbRun(
-      `INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, 'Admin Give', ?, 'N/A')`,
-      [Number(userId), Number(amount)]
-    );
+    await transaction(async () => {
+      await dbRun(`UPDATE users SET ${currency} = ${currency} + ? WHERE id = ?`, [Number(amount), Number(userId)]);
+      await dbRun(
+        `INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, 'Admin Give', ?, 'N/A')`,
+        [Number(userId), Number(amount)]
+      );
+    });
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -757,7 +841,7 @@ app.use((err, req, res, next) => {
 if (require.main === module) {
   setupDatabase()
     .then(() => {
-      app.listen(PORT, () => {
+      server.listen(PORT, () => {
         console.log(`Moneyium running at http://localhost:${PORT}  (${NODE_ENV})`);
         if (!IS_PROD) console.log('[WARN] Development mode — do not expose this port to the internet.');
       });
@@ -769,3 +853,5 @@ if (require.main === module) {
 }
 
 module.exports = app;
+// Test hooks: tests drive the same DB helpers and schema setup the app uses.
+Object.assign(module.exports, { dbRun, dbGet, dbAll, setupDatabase, hasPremium });
