@@ -248,15 +248,30 @@
         .buy-btn.soldout { background: var(--raised); color: var(--text-3); box-shadow: none; cursor: not-allowed; }
         .owners-list { width: 100%; max-width: 960px; margin-top: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 20px; }
         .owners-list h3 { font-size: 16px; padding: 12px 0; border-bottom: 1px solid var(--line); }
-        .owner-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid var(--line); }
-        .owner-row:last-child { border-bottom: none; }
-        .owner-left { display: flex; align-items: center; gap: 12px; }
-        .owner-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--raised); object-fit: cover; }
-        .owner-info { display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
-        .owner-name { font-weight: 500; display: flex; align-items: center; gap: 6px; }
+        .owners-count { color: var(--text-3); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
+        .owners-table-wrap { overflow-x: auto; margin: 0 -20px; }
+        .owners-table { width: 100%; border-collapse: collapse; }
+        .owners-table th { color: var(--text-3); font-size: 12px; font-weight: 400; text-align: left; height: 36px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+        .owners-table td { height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        .owners-table tr:last-child td { border-bottom: none; }
+        .owner-action { text-align: right; width: 1%; }
+        .owner-name { font-weight: 500; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+        .owner-name:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
         .verified-badge { color: var(--verified); font-size: 13px; }
-        .owner-right { display: flex; align-items: center; gap: 16px; }
         .owner-time { color: var(--text-3); font-size: 12px; }
+        .serial-of { color: var(--text-3); }
+        /* Low serials on a Limited U: a gold plate with a soft static glow. */
+        .serial.serial-legendary { color: var(--primary); border-color: rgba(249, 168, 37, 0.6); background: rgba(249, 168, 37, 0.08); box-shadow: 0 0 12px rgba(249, 168, 37, 0.35); }
+        .serial.serial-legendary .serial-of { color: rgba(249, 168, 37, 0.7); }
+        .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+        .premium-badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 4px; font-size: 12px; font-weight: 500; color: var(--primary-ink); background: var(--primary); }
+        @media (max-width: 640px) {
+            .owners-table .owner-time { display: none; }
+            .owners-table th, .owners-table td { padding: 0 12px; }
+            .owners-table-wrap { margin: 0 -12px; }
+            .owners-list { padding: 8px 12px; }
+            .trade-btn { height: 40px; }
+        }
         .trade-btn { height: 32px; padding: 0 12px; }
 
         /* Trade hub */
@@ -906,24 +921,25 @@
                 let typeLabel = (item.item_type === 'Limited' || item.item_type === 'LimitedU') ? `${item.item_type === 'LimitedU' ? 'Limited U' : 'Limited'} · ${publicCopies.toLocaleString()} copies` : '';
                 let isSoldOut = item.copies_left <= 0;
 
-                let ownersHtml = owners.map(o => {
-                    let serialText = o.username === 'ROBLOX' ? '' : `<span class="serial">#${o.serial_number} / ${publicCopies}</span>`;
-                    let verifiedIcon = o.is_verified ? `<i class="fa-solid fa-circle-check verified-badge"></i>` : '';
-                    return `
-                    <div class="owner-row">
-                        <div class="owner-left">
-                            <img src="https://www.roblox.com/headshot-thumbnail/image?userId=1&width=50&height=50&format=png" class="owner-avatar" alt="">
-                            <div class="owner-info">
-                                <span class="owner-name">${escapeHtml(o.username)} ${verifiedIcon}</span>
-                                ${serialText}
-                            </div>
-                        </div>
-                        <div class="owner-right">
-                            <span class="owner-time">${timeAgo(o.purchase_date)}</span>
-                            <button class="trade-btn" onclick="initiateTrade('${o.username}')">Trade</button>
-                        </div>
-                    </div>`;
-                }).join('');
+                const isLimited = Boolean(typeLabel);
+                // Serials #1 to #9 of a Limited U get the legendary plate.
+                const serialBadge = o => {
+                    if (!isLimited || o.username === 'ROBLOX' || !o.serial_number) return '<span class="empty">–</span>';
+                    const legendary = item.item_type === 'LimitedU' && o.serial_number < 10;
+                    return `<span class="serial ${legendary ? 'serial-legendary' : ''}" ${legendary ? 'title="Legendary serial"' : ''}>#${o.serial_number}<span class="serial-of"> / ${publicCopies}</span></span>`;
+                };
+                const ownerRows = owners.map(o => `
+                        <tr>
+                            ${isLimited ? `<td>${serialBadge(o)}</td>` : ''}
+                            <td><a class="owner-name" href="/users/${Number(o.user_id)}/profile" onclick="navigateTo(this.getAttribute('href')); return false;">${escapeHtml(o.username)}${o.is_verified ? ' <i class="fa-solid fa-circle-check verified-badge" title="Verified"></i>' : ''}</a></td>
+                            <td class="owner-time">${timeAgo(String(o.purchase_date).replace(' ', 'T') + 'Z')}</td>
+                            <td class="owner-action">${o.user_id !== currentUser.id && o.username !== 'ROBLOX' ? `<button class="trade-btn" onclick="initiateTrade('${escapeHtml(o.username)}')">Trade</button>` : ''}</td>
+                        </tr>`).join('');
+                const ownersHtml = owners.length ? `
+                    <div class="owners-table-wrap"><table class="owners-table">
+                        <thead><tr>${isLimited ? '<th>Serial</th>' : ''}<th>Owner</th><th class="owner-time">Owned since</th><th><span class="sr-only">Actions</span></th></tr></thead>
+                        <tbody>${ownerRows}</tbody>
+                    </table></div>` : '<p class="empty" style="padding: 16px 0;">No one owns this item yet</p>';
 
                 main.innerHTML = `
                 <div class="item-detail-container">
@@ -936,7 +952,7 @@
                         <button class="buy-btn ${isSoldOut ? 'soldout' : ''}" ${isSoldOut ? 'disabled' : `onclick="openBuyModal(${item.id})"`}>${isSoldOut ? 'Sold out' : 'Buy'}</button>
                     </div>
                 </div>
-                <div class="owners-list"><h3>Owners</h3>${ownersHtml}</div>`;
+                <div class="owners-list"><h3>Owners <span class="owners-count">${owners.length.toLocaleString()}</span></h3>${ownersHtml}</div>`;
             }
             else if (path.match(/^\/users\/\d+\/inventory$/)) { catSidebar.classList.remove('hidden'); renderInventory(main, currentInventory, currentCategory); }
             else if (path.match(/^\/users\/\d+\/avatar$/)) { renderAvatarEditor(main); }
@@ -1199,6 +1215,7 @@
                         <div class="profile-name-row">
                             <h1>${username}</h1>
                             ${u.is_verified ? '<i class="fa-solid fa-circle-check profile-verified" title="Verified"></i>' : ''}
+                            ${u.premium ? '<span class="premium-badge" title="Premium member"><i class="fa-solid fa-crown" aria-hidden="true"></i>Premium</span>' : ''}
                         </div>
                         <div class="profile-status">${bio ? escapeHtml(bio) : 'No bio set'}</div>
                         ${socialButtons}

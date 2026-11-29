@@ -74,6 +74,9 @@
         .status { margin-top: 12px; color: var(--text-2); }
         a.item-link { color: var(--text); font-family: var(--mono); font-size: 12px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
         a.item-link:hover { text-decoration-color: var(--primary); }
+        .vault-card { display: inline-block; min-width: 240px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
+        .vault-label { color: var(--text-3); font-size: 12px; }
+        .vault-balance { font-size: 28px; line-height: 36px; font-weight: 500; font-variant-numeric: tabular-nums; }
         .hidden { display: none !important; }
         @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
     </style>
@@ -92,6 +95,10 @@
     <div class="content">
         <div id="tab-users">
             <div class="page-header">Users</div>
+            <div class="vault-card">
+                <div class="vault-label">Server vault <span id="vault-rate"></span></div>
+                <div class="vault-balance">R$ <span id="vault-balance">–</span></div>
+            </div>
             <div class="table-wrap"><table>
                 <thead><tr><th>ID</th><th>Username</th><th class="num">Robux</th><th class="num">Tix</th><th>Permissions</th><th>Actions</th></tr></thead>
                 <tbody id="users-list"></tbody>
@@ -181,7 +188,18 @@
             }
         }
 
+        async function loadVault() {
+            try {
+                const res = await fetch('/api/admin/vault');
+                if (!res.ok) return;
+                const { balance, taxRate } = await res.json();
+                document.getElementById('vault-balance').textContent = Number(balance).toLocaleString();
+                document.getElementById('vault-rate').textContent = `· ${Math.round(taxRate * 100)}% marketplace tax`;
+            } catch { /* leave the dash */ }
+        }
+
         async function loadUsers() {
+            loadVault();
             const res = await fetch('/api/admin/users');
             if (!res.ok) return window.location.href = "/";
             const users = await res.json();

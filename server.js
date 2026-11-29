@@ -126,6 +126,8 @@ async function transaction(fn) {
 const XP_PER_ACTION = 10;     // per purchase or accepted trade
 const XP_PER_LEVEL = 100;     // level = floor(xp / 100) + 1
 const PREMIUM_SELL_MULTIPLIER = 1.5;
+const MARKETPLACE_TAX = 0.10;   // share of each catalog sale kept by the server vault
+const TRADE_HOLD_HOURS = 24;    // items received in a trade can't be traded again for this long
 
 // Call inside a transaction. SQLite evaluates the SET list with the old xp, so level uses xp + amount.
 const grantXp = (userId, amount = XP_PER_ACTION) => dbRun(
@@ -133,7 +135,7 @@ const grantXp = (userId, amount = XP_PER_ACTION) => dbRun(
   [amount, amount, userId]
 );
 
-async function hasPremium(userId) {
+async function isPremium(userId) {
   const row = await dbGet(
     `SELECT 1 AS active FROM users
      WHERE id = ? AND premium_until IS NOT NULL AND datetime(premium_until) > datetime('now')`,
@@ -236,6 +238,13 @@ async function setupDatabase() {
     id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id INTEGER NOT NULL, receiver_id INTEGER NOT NULL,
     status TEXT DEFAULT 'pending', timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
+  await dbRun(`CREATE TABLE IF NOT EXISTS server_vault (
+    id INTEGER PRIMARY KEY, balance INTEGER DEFAULT 0
+  )`);
+  await dbRun(`INSERT OR IGNORE INTO server_vault (id, balance) VALUES (1, 0)`);
+  if (!(await dbAll(`PRAGMA table_info(trades)`)).some(c => c.name === 'hold_until')) {
+    await dbRun(`ALTER TABLE trades ADD COLUMN hold_until DATETIME`);
+  }
   await dbRun(`CREATE TABLE IF NOT EXISTS games (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT,
     thumbnail TEXT, game_url TEXT, creator_id INTEGER, visits INTEGER DEFAULT 0
@@ -339,7 +348,7 @@ app.get('/api/user', authenticate, async (req, res, next) => {
       [req.user.id]
     );
     res.json({
-      user: { ...req.user, premium: await hasPremium(req.user.id), xp_per_level: XP_PER_LEVEL },
+      user: { ...req.user, premium: await isPremium(req.user.id), xp_per_level: XP_PER_LEVEL },
       inventory: inv || [],
     });
   } catch (err) { next(err); }
@@ -371,7 +380,10 @@ app.get('/api/user/:id', authenticate, async (req, res, next) => {
          (SELECT id FROM friend_requests WHERE status = 'pending' AND sender_id = $id AND receiver_id = $me) AS incoming_request_id`,
       { $id: user.id, $me: req.user.id }
     );
-    res.json({ user: { ...user, ...social, following: Boolean(social.following) }, inventory: inv || [] });
+    res.json({
+      user: { ...user, ...social, following: Boolean(social.following), premium: await isPremium(user.id) },
+      inventory: inv || [],
+    });
   } catch (err) { next(err); }
 });
 
@@ -551,7 +563,7 @@ app.get('/api/catalog/:id', async (req, res, next) => {
     const item = await dbGet(`SELECT * FROM catalog WHERE id = ?`, [req.params.id]);
     if (!item) return res.status(404).json({ error: 'Item not found' });
     const owners = await dbAll(
-      `SELECT u.username, u.is_verified, i.serial_number, i.purchase_date
+      `SELECT u.id AS user_id, u.username, u.is_verified, i.serial_number, i.purchase_date
        FROM inventory i JOIN users u ON i.user_id = u.id
        WHERE i.catalog_id = ? ORDER BY i.serial_number ASC`,
       [item.id]
@@ -590,6 +602,16 @@ app.post('/api/buy-item', authenticate, writeLimiter, async (req, res, next) => 
       await dbRun(`UPDATE catalog SET copies_left = copies_left - 1 WHERE id = ?`, [itemId]);
       await dbRun(`INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, 'Purchase', ?, ?)`,
         [req.user.id, -item.price, item.id]);
+      // Marketplace tax: rounded down, so the creator never receives more than was paid.
+      const tax = Math.floor(item.price * MARKETPLACE_TAX);
+      const creatorPayout = item.price - tax;
+      if (tax > 0) await dbRun(`UPDATE server_vault SET balance = balance + ? WHERE id = 1`, [tax]);
+      if (creatorPayout > 0 && item.creator_id) {
+        const { changes } = await dbRun(`UPDATE users SET robux = robux + ? WHERE id = ?`, [creatorPayout, item.creator_id]);
+        if (changes) await dbRun(
+          `INSERT INTO transactions (user_id, type, amount, site_item_id) VALUES (?, 'Item Sale Earnings', ?, ?)`,
+          [item.creator_id, creatorPayout, item.id]);
+      }
       await grantXp(req.user.id);
     });
 
@@ -617,7 +639,7 @@ app.post('/api/sell-item', authenticate, writeLimiter, async (req, res, next) =>
       const isLimited = item.item_type === 'Limited' || item.item_type === 'LimitedU';
       // Premium 1.5x applies to limiteds only, and that copy is retired instead of returning to the
       // catalog. Otherwise buy-at-price / sell-at-1.5x would be an infinite Robux loop.
-      const boosted = isLimited && await hasPremium(req.user.id);
+      const boosted = isLimited && await isPremium(req.user.id);
       const payout = boosted ? Math.floor(item.price * PREMIUM_SELL_MULTIPLIER) : item.price;
 
       await dbRun(`DELETE FROM inventory WHERE id = ?`, [owned.id]);
@@ -694,6 +716,21 @@ app.post('/api/admin/upload-game', authenticate, requireAdmin, adminLimiter, asy
   } catch (err) { next(err); }
 });
 
+// True if the user received any of these catalog items in an accepted trade whose hold hasn't expired.
+// Each side receives the other side's item list, so pick the list that came *to* this user.
+async function hasHeldItem(userId, catalogIds) {
+  const row = await dbGet(
+    `SELECT 1 FROM trades t,
+       json_each(CASE WHEN t.receiver_id = ? THEN t.sender_items ELSE t.receiver_items END) j
+     WHERE t.status = 'accepted' AND (t.receiver_id = ? OR t.sender_id = ?)
+       AND datetime(t.hold_until) > datetime('now')
+       AND j.value IN (${catalogIds.map(() => '?').join(',')})
+     LIMIT 1`,
+    [userId, userId, userId, ...catalogIds.map(Number)]
+  );
+  return Boolean(row);
+}
+
 // ─── TRADING ───────────────────────────────────────────────────────────
 app.post('/api/trade/send', authenticate, tradeLimiter, async (req, res, next) => {
   try {
@@ -717,6 +754,8 @@ app.post('/api/trade/send', authenticate, tradeLimiter, async (req, res, next) =
       );
       if (!inv) return res.status(400).json({ error: "You don't own one of these items" });
     }
+    if (senderItems.length && await hasHeldItem(req.user.id, senderItems))
+      return res.status(400).json({ error: 'You cannot trade items that are currently on trade hold.' });
 
     await dbRun(
       `INSERT INTO trades (sender_id, receiver_id, sender_items, receiver_items, sender_robux, receiver_robux)
@@ -802,7 +841,7 @@ app.post('/api/trade/respond', authenticate, tradeLimiter, async (req, res, next
       for (const id of sItems) await moveOne(trade.sender_id, trade.receiver_id, id);
       for (const id of rItems) await moveOne(trade.receiver_id, trade.sender_id, id);
 
-      await dbRun(`UPDATE trades SET status = 'accepted' WHERE id = ?`, [tradeId]);
+      await dbRun(`UPDATE trades SET status = 'accepted', hold_until = datetime('now', '+${TRADE_HOLD_HOURS} hours') WHERE id = ?`, [tradeId]);
       await grantXp(trade.sender_id);
       await grantXp(trade.receiver_id);
       await dbRun(
@@ -882,6 +921,13 @@ app.delete('/api/posts/:id', authenticate, writeLimiter, async (req, res, next) 
 });
 
 // ─── ADMIN ─────────────────────────────────────────────────────────────
+app.get('/api/admin/vault', authenticate, requireAdmin, async (req, res, next) => {
+  try {
+    const { balance } = await dbGet(`SELECT balance FROM server_vault WHERE id = 1`);
+    res.json({ balance, taxRate: MARKETPLACE_TAX });
+  } catch (err) { next(err); }
+});
+
 app.get('/api/admin/users', authenticate, requireAdmin, async (req, res, next) => {
   try {
     res.json(await dbAll(`SELECT id, username, robux, tix, is_admin, can_upload, is_verified FROM users`));
@@ -1007,4 +1053,4 @@ if (require.main === module) {
 
 module.exports = app;
 // Test hooks: tests drive the same DB helpers and schema setup the app uses.
-Object.assign(module.exports, { dbRun, dbGet, dbAll, setupDatabase, hasPremium });
+Object.assign(module.exports, { dbRun, dbGet, dbAll, setupDatabase, isPremium });

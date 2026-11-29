@@ -52,13 +52,13 @@ describe('xp buff', () => {
 });
 
 describe('premium buff', () => {
-  it('hasPremium is true only while premium_until is in the future', async () => {
+  it('isPremium is true only while premium_until is in the future', async () => {
     const { id } = await registerAndLogin(app);
-    expect(await app.hasPremium(id)).toBe(false);
+    expect(await app.isPremium(id)).toBe(false);
     await givePremium(id);
-    expect(await app.hasPremium(id)).toBe(true);
+    expect(await app.isPremium(id)).toBe(true);
     await dbRun(`UPDATE users SET premium_until = datetime('now', '-1 minute') WHERE id = ?`, [id]);
-    expect(await app.hasPremium(id)).toBe(false);
+    expect(await app.isPremium(id)).toBe(false);
   });
 
   it('pays 1.5x for a limited and retires that copy', async () => {

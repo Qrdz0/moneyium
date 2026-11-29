@@ -7,7 +7,7 @@ process.env.BCRYPT_ROUNDS = '10';
 const app = require('../../server.js');
 const { dbRun, dbGet, dbAll, setupDatabase } = app;
 
-const TABLES = ['inventory', 'trades', 'transactions', 'post_likes', 'posts', 'follows', 'friend_requests', 'games', 'catalog', 'users'];
+const TABLES = ['inventory', 'trades', 'transactions', 'post_likes', 'posts', 'follows', 'friend_requests', 'games', 'catalog', 'server_vault', 'users'];
 
 // Empty every table, then re-seed the ROBLOX system user and starter item like a fresh install.
 // A site owner is seeded too, so /api/register's "first user becomes admin" rule never fires in tests.
