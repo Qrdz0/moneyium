@@ -13,286 +13,378 @@
             --primary: #f9a825; --primary-ink: #1a1206; --pos: #4cc38a; --neg: #e5484d;
             --ease: cubic-bezier(0.22, 1, 0.36, 1);
             --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+            --sidebar-w: 240px;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html { color-scheme: dark; }
-        body { font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; }
+        body { font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
         button, input, select, textarea { font: inherit; color: inherit; }
         :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
-        .sidebar { width: 240px; flex-shrink: 0; background: var(--bg-0); border-right: 1px solid var(--line); padding: 16px 12px; display: flex; flex-direction: column; gap: 2px; }
-        .sidebar h2 { font-size: 16px; font-weight: 600; padding: 0 10px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
-        .sidebar h2::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
-        .sidebar h2 span { color: var(--text-3); font-weight: 400; }
-        .nav-item { height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 10px; color: var(--text-2); font-weight: 500; border-radius: 8px; cursor: pointer; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        /* Fixed sidebar on desktop; a scrolling tab strip on phones. */
+        .sidebar { position: sticky; top: 0; z-index: 10; display: flex; gap: 2px; overflow-x: auto; padding: 8px 12px; background: var(--bg-0); border-bottom: 1px solid var(--line); }
+        .brand { display: none; }
+        .nav-item { flex-shrink: 0; height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 10px; color: var(--text-2); font-weight: 500; border: 0; border-radius: 8px; background: none; box-shadow: none; cursor: pointer; text-decoration: none; white-space: nowrap; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
         .nav-item:hover { color: var(--text); background: var(--card); }
-        .nav-item.active { color: var(--text); background: var(--raised); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+        .nav-item[aria-current="page"] { color: var(--text); background: var(--raised); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
         .nav-item i { width: 16px; text-align: center; font-size: 14px; color: var(--text-3); }
-        .nav-item.active i { color: var(--primary); }
-        .back-btn { margin-top: auto; height: 36px; padding: 0 10px; display: flex; align-items: center; gap: 10px; color: var(--text-2); text-decoration: none; border-radius: 8px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
-        .back-btn:hover { color: var(--text); background: var(--card); }
-        .back-btn i { width: 16px; text-align: center; color: var(--text-3); }
+        .nav-item[aria-current="page"] i { color: var(--primary); }
+        .nav-label { display: none; }
+        main { padding: 20px 16px 48px; }
 
-        .content { flex: 1; padding: 32px; overflow-y: auto; }
-        .content > div { max-width: 1280px; }
-        .page-header { font-size: 24px; line-height: 32px; font-weight: 500; margin-bottom: 24px; }
+        @media (min-width: 900px) {
+            .sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-w); flex-direction: column; padding: 16px 12px; border-bottom: 0; border-right: 1px solid var(--line); overflow-y: auto; }
+            .brand { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 600; padding: 0 10px 16px; }
+            .brand::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
+            .brand span { color: var(--text-3); font-weight: 400; }
+            .nav-label { display: block; color: var(--text-3); font-size: 12px; padding: 16px 10px 8px; }
+            .nav-item.back { margin-top: auto; }
+            main { margin-left: var(--sidebar-w); padding: 32px; }
+        }
+
+        .page { max-width: 1280px; }
+        .page-header { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin: 32px 0 16px; }
+        .page-header h1 { font-size: 22px; line-height: 28px; font-weight: 500; }
+        .page-header p { color: var(--text-3); font-size: 13px; }
+
+        /* Metrics: 2 per row on phones, 4 on desktop. */
+        .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 1280px; }
+        @media (min-width: 1000px) { .metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+        .metric { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; min-width: 0; }
+        .metric-label { color: var(--text-3); font-size: 12px; }
+        .metric-value { font-size: 28px; line-height: 36px; font-weight: 500; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+        .metric-value small { font-size: 14px; color: var(--text-3); font-weight: 400; margin-right: 4px; }
 
         .table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
         table { width: 100%; border-collapse: collapse; }
-        th, td { padding: 0 16px; height: 44px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
-        th { color: var(--text-3); font-size: 12px; font-weight: 400; height: 36px; }
+        th, td { padding: 0 20px; height: 52px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+        th { color: var(--text-3); font-size: 12px; font-weight: 400; height: 40px; }
         tbody tr:last-child td { border-bottom: none; }
         tbody tr { transition: background-color 150ms var(--ease); }
-        tbody tr:hover { background: rgba(255, 255, 255, 0.02); }
-        td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
-        td.id { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
-        td.pos { color: var(--pos); }
-        td.neg { color: var(--neg); }
-        .actions { display: flex; gap: 4px; }
-
-        .form { display: flex; flex-direction: column; gap: 12px; max-width: 480px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
-        .form .row { display: flex; gap: 12px; }
-        .form .row > * { flex: 1; min-width: 0; }
-        input, select, textarea { width: 100%; height: 36px; padding: 0 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; color: var(--text); outline: none; transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease); }
-        textarea { height: auto; padding: 8px 12px; resize: vertical; }
-        input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(249, 168, 37, 0.18); }
-        ::placeholder { color: var(--text-3); }
-
-        button { height: 32px; padding: 0 12px; background: var(--primary); color: var(--primary-ink); font-weight: 500; border: 1px solid transparent; border-radius: 8px; cursor: pointer; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24); transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease); }
-        button:hover { background: #ffb938; }
-        button:active { transform: scale(0.98); }
-        button.outline { background: var(--raised); color: var(--text); border-color: var(--line); box-shadow: none; }
-        button.outline:hover { background: #2c2c2f; border-color: var(--line-strong); }
-        .form button { height: 36px; align-self: flex-start; padding: 0 16px; }
-        .search-row { display: flex; gap: 8px; max-width: 360px; margin-bottom: 16px; }
-        .search-row button { height: 36px; }
+        tbody tr:hover { background: rgba(255, 255, 255, 0.025); }
+        .num { text-align: right; font-variant-numeric: tabular-nums; }
+        .id { font-family: var(--mono); font-size: 12px; color: var(--text-3); }
+        .pos { color: var(--pos); }
+        .neg { color: var(--neg); }
+        .muted { color: var(--text-3); }
+        .wrap { white-space: normal; min-width: 240px; max-width: 520px; overflow-wrap: anywhere; }
+        .actions { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 0; min-width: 320px; white-space: normal; }
+        .empty-row td { color: var(--text-3); }
 
         .badge { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: 13px; margin-right: 12px; }
         .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
-        .badge.green::before { background: var(--pos); }
-        .badge.red { color: var(--text-3); }
-        .status { margin-top: 12px; color: var(--text-2); }
+        .badge.on::before { background: var(--pos); }
+        .badge.off { color: var(--text-3); }
+        .badge.removed { color: var(--neg); }
+        .badge.removed::before { background: var(--neg); }
+
+        button { height: 32px; padding: 0 12px; background: var(--primary); color: var(--primary-ink); font-weight: 500; border: 1px solid transparent; border-radius: 8px; cursor: pointer; white-space: nowrap; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24); transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease); }
+        button:hover { background: #ffb938; }
+        button:active { transform: scale(0.98); }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        button.outline { background: var(--raised); color: var(--text); border-color: var(--line); box-shadow: none; }
+        button.outline:hover { background: #2c2c2f; border-color: var(--line-strong); }
+        button.danger:hover { color: var(--neg); border-color: rgba(229, 72, 77, 0.4); }
+
+        .form { display: grid; gap: 12px; max-width: 520px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
+        .form .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        label.field { display: grid; gap: 6px; color: var(--text-2); font-size: 13px; }
+        input, select, textarea { width: 100%; height: 40px; padding: 0 12px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; color: var(--text); outline: none; transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease); }
+        textarea { height: auto; padding: 8px 12px; resize: vertical; }
+        input:focus-visible, select:focus-visible, textarea:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(249, 168, 37, 0.18); }
+        .form button { height: 40px; justify-self: start; padding: 0 16px; }
+        .search-row { display: flex; gap: 8px; max-width: 360px; margin-bottom: 16px; }
+        .search-row button { height: 40px; }
+        .status { margin-top: 12px; color: var(--text-2); min-height: 20px; }
         a.item-link { color: var(--text); font-family: var(--mono); font-size: 12px; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
-        a.item-link:hover { text-decoration-color: var(--primary); }
-        .vault-card { display: inline-block; min-width: 240px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-bottom: 16px; }
-        .vault-label { color: var(--text-3); font-size: 12px; }
-        .vault-balance { font-size: 28px; line-height: 36px; font-weight: 500; font-variant-numeric: tabular-nums; }
-        .hidden { display: none !important; }
+
+        /* System health */
+        .health-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+        .health-status { display: inline-flex; align-items: center; gap: 8px; }
+        .health-status::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--pos); }
+        .health-status.down::before { background: var(--neg); }
+
+        [hidden] { display: none !important; }
         @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
     </style>
 </head>
 <body>
-    <div class="sidebar">
-        <h2>Moneyium <span>admin</span></h2>
-        <div class="nav-item" id="nav-users" onclick="navigateTo('users')"><i class="fa-solid fa-users"></i> Users</div>
-        <div class="nav-item" id="nav-assets" onclick="navigateTo('assets')"><i class="fa-solid fa-cloud-arrow-up"></i> Upload item</div>
-        <div class="nav-item" id="nav-catalog" onclick="navigateTo('catalog')"><i class="fa-solid fa-store"></i> Catalog</div>
-        <div class="nav-item" id="nav-games" onclick="navigateTo('games')"><i class="fa-solid fa-gamepad"></i> Games</div>
-        <div class="nav-item" id="nav-transactions" onclick="navigateTo('transactions')"><i class="fa-solid fa-receipt"></i> Transactions</div>
-        <a href="/" class="back-btn"><i class="fa-solid fa-arrow-left"></i> Back to site</a>
-    </div>
+    <nav class="sidebar" aria-label="Admin sections">
+        <div class="brand">Moneyium <span>admin</span></div>
+        <button class="nav-item" data-tab="users"><i class="fa-solid fa-users"></i> Users</button>
+        <button class="nav-item" data-tab="catalog"><i class="fa-solid fa-store"></i> Catalog</button>
+        <button class="nav-item" data-tab="transactions"><i class="fa-solid fa-receipt"></i> Transactions</button>
+        <button class="nav-item" data-tab="moderation"><i class="fa-solid fa-flag"></i> Feed moderation</button>
+        <button class="nav-item" data-tab="health"><i class="fa-solid fa-heart-pulse"></i> System health</button>
+        <div class="nav-label">Content</div>
+        <button class="nav-item" data-tab="upload"><i class="fa-solid fa-cloud-arrow-up"></i> Upload item</button>
+        <button class="nav-item" data-tab="games"><i class="fa-solid fa-gamepad"></i> Games</button>
+        <a class="nav-item back" href="/"><i class="fa-solid fa-arrow-left"></i> Back to site</a>
+    </nav>
 
-    <div class="content">
-        <div id="tab-users">
-            <div class="page-header">Users</div>
-            <div class="vault-card">
-                <div class="vault-label">Server vault <span id="vault-rate"></span></div>
-                <div class="vault-balance">R$ <span id="vault-balance">–</span></div>
-            </div>
+    <main>
+        <section class="metrics" aria-label="Economy overview">
+            <div class="metric"><div class="metric-label">Total users</div><div class="metric-value" id="m-users">–</div></div>
+            <div class="metric"><div class="metric-label">Items sold</div><div class="metric-value" id="m-sold">–</div></div>
+            <div class="metric"><div class="metric-label">Robux in economy</div><div class="metric-value"><small>R$</small><span id="m-robux">–</span></div></div>
+            <div class="metric"><div class="metric-label">Server vault · 10% tax</div><div class="metric-value"><small>R$</small><span id="m-vault">–</span></div></div>
+        </section>
+
+        <section class="page" data-page="users" hidden>
+            <div class="page-header"><h1>Users</h1></div>
             <div class="table-wrap"><table>
                 <thead><tr><th>ID</th><th>Username</th><th class="num">Robux</th><th class="num">Tix</th><th>Permissions</th><th>Actions</th></tr></thead>
                 <tbody id="users-list"></tbody>
             </table></div>
-        </div>
+        </section>
 
-        <div id="tab-assets" class="hidden">
-            <div class="page-header">Upload item</div>
-            <div class="form">
-                <input type="text" id="assetId" placeholder="Roblox asset ID, like 1365767" aria-label="Roblox asset ID">
-                <input type="text" id="customName" placeholder="Display name (optional)" aria-label="Display name">
-                <textarea id="description" placeholder="Description" aria-label="Description" rows="3"></textarea>
-                <div class="row">
-                    <input type="number" id="price" placeholder="Price in R$" aria-label="Price in Robux" value="50">
-                    <select id="category" aria-label="Category">
-                        <option value="Hats">Hats</option><option value="Faces">Faces</option><option value="Gears">Gears</option><option value="Hair">Hair</option><option value="Shirts">Shirts</option><option value="Pants">Pants</option><option value="Packages">Packages</option>
-                    </select>
-                </div>
-                <div class="row">
-                    <select id="itemType" aria-label="Item type">
-                        <option value="None">Normal item</option><option value="Limited">Limited</option><option value="LimitedU">Limited U</option>
-                    </select>
-                    <input type="number" id="copies" placeholder="Copies, if limited" aria-label="Copies" value="10">
-                </div>
-                <button onclick="uploadItem()">Upload item</button>
-            </div>
-            <p id="upload-status" class="status" role="status"></p>
-        </div>
-
-        <div id="tab-catalog" class="hidden">
-            <div class="page-header">Catalog</div>
+        <section class="page" data-page="catalog" hidden>
+            <div class="page-header"><h1>Catalog</h1></div>
             <div class="table-wrap"><table>
                 <thead><tr><th>ID</th><th>Name</th><th>Category</th><th>Type</th><th class="num">Copies left</th><th class="num">Price</th></tr></thead>
                 <tbody id="catalog-list"></tbody>
             </table></div>
-        </div>
+        </section>
 
-        <div id="tab-games" class="hidden">
-            <div class="page-header">Upload game</div>
-            <div class="form">
-                <input type="text" id="gameName" placeholder="Game name" aria-label="Game name">
-                <textarea id="gameDesc" placeholder="Description" aria-label="Description" rows="3"></textarea>
-                <input type="text" id="gameThumb" placeholder="Thumbnail URL" aria-label="Thumbnail URL">
-                <input type="text" id="gameUrl" placeholder="Game file URL (.rbxl)" aria-label="Game file URL">
-                <button onclick="uploadGame()">Upload game</button>
-            </div>
-            <p id="game-status" class="status" role="status"></p>
-        </div>
-
-        <div id="tab-transactions" class="hidden">
-            <div class="page-header">Transactions</div>
-            <div class="search-row">
-                <input type="number" id="tx-user-id" placeholder="User ID" aria-label="User ID" onkeydown="if (event.key === 'Enter') loadTransactionsForUser(this.value)">
-                <button onclick="loadTransactionsForUser(document.getElementById('tx-user-id').value)">Search</button>
-            </div>
+        <section class="page" data-page="transactions" hidden>
+            <div class="page-header"><h1>Transactions</h1></div>
+            <form class="search-row" id="tx-form">
+                <input type="number" id="tx-user-id" min="1" placeholder="User ID" aria-label="User ID">
+                <button type="submit">Search</button>
+            </form>
             <div class="table-wrap"><table>
                 <thead><tr><th>Date</th><th>Type</th><th class="num">Amount</th><th>Item</th></tr></thead>
-                <tbody id="transactions-list"></tbody>
+                <tbody id="transactions-list"><tr class="empty-row"><td colspan="4">Search for a user ID</td></tr></tbody>
             </table></div>
-        </div>
-    </div>
+        </section>
+
+        <section class="page" data-page="moderation" hidden>
+            <div class="page-header"><h1>Feed moderation</h1><p>Newest 100 posts, including removed ones</p></div>
+            <div class="table-wrap"><table>
+                <thead><tr><th>ID</th><th>Author</th><th>Post</th><th class="num">Likes</th><th>Posted</th><th>Status</th><th></th></tr></thead>
+                <tbody id="posts-list"></tbody>
+            </table></div>
+        </section>
+
+        <section class="page" data-page="health" hidden>
+            <div class="page-header"><h1>System health</h1><p id="health-checked"></p></div>
+            <div class="health-grid" id="health-grid"></div>
+        </section>
+
+        <section class="page" data-page="upload" hidden>
+            <div class="page-header"><h1>Upload item</h1></div>
+            <form class="form" id="upload-form">
+                <label class="field">Roblox asset ID<input type="text" name="assetId" placeholder="1365767" required></label>
+                <label class="field">Display name (optional)<input type="text" name="custom_name"></label>
+                <label class="field">Description<textarea name="description" rows="3"></textarea></label>
+                <div class="row">
+                    <label class="field">Price in R$<input type="number" name="price" value="50" min="0"></label>
+                    <label class="field">Category
+                        <select name="category">
+                            <option>Hats</option><option>Faces</option><option>Gears</option><option>Hair</option><option>Shirts</option><option>Pants</option><option>Packages</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="row">
+                    <label class="field">Type
+                        <select name="item_type"><option value="None">Normal item</option><option value="Limited">Limited</option><option value="LimitedU">Limited U</option></select>
+                    </label>
+                    <label class="field">Copies, if limited<input type="number" name="copies" value="10" min="1"></label>
+                </div>
+                <button type="submit">Upload item</button>
+            </form>
+            <p class="status" id="upload-status" role="status"></p>
+        </section>
+
+        <section class="page" data-page="games" hidden>
+            <div class="page-header"><h1>Upload game</h1></div>
+            <form class="form" id="game-form">
+                <label class="field">Game name<input type="text" name="name" required></label>
+                <label class="field">Description<textarea name="description" rows="3"></textarea></label>
+                <label class="field">Thumbnail URL<input type="url" name="thumbnail"></label>
+                <label class="field">Game file URL (.rbxl)<input type="url" name="game_url"></label>
+                <button type="submit">Upload game</button>
+            </form>
+            <p class="status" id="game-status" role="status"></p>
+        </section>
+    </main>
 
     <script>
         const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-        window.onpopstate = handleRouting;
-        function navigateTo(tab) { history.pushState({}, '', `/admin.html?tab=${tab}`); handleRouting(); }
+        const fmt = n => Number(n || 0).toLocaleString();
+        const $ = id => document.getElementById(id);
+        // SQLite stores UTC as "YYYY-MM-DD HH:MM:SS"; mark it as UTC so dates show in local time.
+        const when = ts => ts ? new Date(String(ts).replace(' ', 'T') + 'Z').toLocaleString() : '';
 
-        function handleRouting() {
-            const params = new URLSearchParams(window.location.search);
-            const tab = params.get('tab') || 'users';
-            
-            document.querySelectorAll('.content > div').forEach(div => div.classList.add('hidden'));
-            document.querySelectorAll('.nav-item').forEach(nav => nav.classList.remove('active'));
-            
-            document.getElementById('tab-' + tab).classList.remove('hidden');
-            const navItem = document.getElementById('nav-' + tab);
-            if(navItem) navItem.classList.add('active');
-
-            if (tab === 'users') loadUsers();
-            if (tab === 'catalog') loadCatalog();
-            if (tab === 'transactions') {
-                const userId = params.get('user');
-                if (userId) {
-                    document.getElementById('tx-user-id').value = userId;
-                    loadTransactionsForUser(userId);
-                }
-            }
+        async function api(url, options = {}) {
+            const res = await fetch(url, { ...options, headers: options.body ? { 'Content-Type': 'application/json' } : {} });
+            if (res.status === 401 || res.status === 403) { location.href = '/'; throw new Error('not-admin'); }
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Request failed');
+            return data;
         }
+        const post = (url, body) => api(url, { method: 'POST', body: JSON.stringify(body) });
+        const fail = (tbody, cols, err) => { tbody.innerHTML = `<tr class="empty-row"><td colspan="${cols}">Could not load: ${esc(err.message)}</td></tr>`; };
 
-        async function loadVault() {
+        async function loadMetrics() {
             try {
-                const res = await fetch('/api/admin/vault');
-                if (!res.ok) return;
-                const { balance, taxRate } = await res.json();
-                document.getElementById('vault-balance').textContent = Number(balance).toLocaleString();
-                document.getElementById('vault-rate').textContent = `· ${Math.round(taxRate * 100)}% marketplace tax`;
-            } catch { /* leave the dash */ }
+                const s = await api('/api/admin/stats');
+                $('m-users').textContent = fmt(s.totalUsers);
+                $('m-sold').textContent = fmt(s.itemsSold);
+                $('m-robux').textContent = fmt(s.robuxInEconomy);
+                $('m-vault').textContent = fmt(s.vaultBalance);
+            } catch { /* metrics keep their dashes */ }
         }
 
-        async function loadUsers() {
-            loadVault();
-            const res = await fetch('/api/admin/users');
-            if (!res.ok) return window.location.href = "/";
-            const users = await res.json();
-            document.getElementById('users-list').innerHTML = users.map(u => `
-                <tr>
-                    <td class="id">${u.id}</td><td>${esc(u.username)}</td>
-                    <td class="num">${Number(u.robux).toLocaleString()}</td>
-                    <td class="num">${Number(u.tix).toLocaleString()}</td>
-                    <td>
-                        <span class="badge ${u.is_admin ? 'green' : 'red'}">Admin</span>
-                        <span class="badge ${u.can_upload ? 'green' : 'red'}">Upload</span>
-                    </td>
-                    <td><div class="actions">
-                        <button class="outline" onclick="giveCurrency(${u.id}, 'robux')">Give R$</button>
-                        <button class="outline" onclick="giveCurrency(${u.id}, 'tix')">Give Tix</button>
-                        <button class="outline" onclick="viewTransactions(${u.id})">Transactions</button>
-                        <button class="outline" onclick="togglePerm(${u.id}, 'is_admin')">${u.is_admin ? 'Remove admin' : 'Make admin'}</button>
-                        <button class="outline" onclick="togglePerm(${u.id}, 'can_upload')">${u.can_upload ? 'Revoke upload' : 'Allow upload'}</button>
-                    </div></td>
-                </tr>
-            `).join('');
-        }
-
-        async function togglePerm(userId, perm) {
-            await fetch('/api/admin/toggle-perm', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ userId, perm }) });
-            loadUsers();
-        }
-
-        async function giveCurrency(userId, currency) {
-            const amount = prompt(`How much ${currency} do you want to give to User ${userId}?`);
-            if (!amount || isNaN(amount)) return;
-            const res = await fetch('/api/admin/give-currency', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ userId, currency, amount: parseInt(amount) }) });
-            if (res.ok) loadUsers(); else alert("Could not give currency");
-        }
-
-        function viewTransactions(userId) { navigateTo(`transactions&user=${userId}`); }
-
-        async function loadTransactionsForUser(userId) {
-            if (!userId) return;
-            const res = await fetch(`/api/admin/transactions/${userId}`);
-            const txs = await res.json();
-            
-            document.getElementById('transactions-list').innerHTML = txs.length === 0 ? '<tr><td colspan="4" style="color: var(--text-3);">No transactions</td></tr>' : txs.map(tx => {
-                let itemDisplay = tx.site_item_id;
-                if (tx.site_item_id !== 'N/A') {
-                    itemDisplay = `<a href="/catalog/${encodeURIComponent(tx.site_item_id)}/item" target="_blank" class="item-link">#${esc(tx.site_item_id)}</a>`;
+        const loaders = {
+            async users() {
+                const tbody = $('users-list');
+                try {
+                    const users = await api('/api/admin/users');
+                    tbody.innerHTML = users.map(u => `
+                        <tr>
+                            <td class="id">${u.id}</td><td>${esc(u.username)}</td>
+                            <td class="num">${fmt(u.robux)}</td><td class="num">${fmt(u.tix)}</td>
+                            <td><span class="badge ${u.is_admin ? 'on' : 'off'}">Admin</span><span class="badge ${u.can_upload ? 'on' : 'off'}">Upload</span></td>
+                            <td><div class="actions">
+                                <button class="outline" data-action="give" data-user="${u.id}" data-currency="robux">Give R$</button>
+                                <button class="outline" data-action="give" data-user="${u.id}" data-currency="tix">Give Tix</button>
+                                <button class="outline" data-action="tx" data-user="${u.id}">Transactions</button>
+                                <button class="outline" data-action="perm" data-user="${u.id}" data-perm="is_admin">${u.is_admin ? 'Remove admin' : 'Make admin'}</button>
+                                <button class="outline" data-action="perm" data-user="${u.id}" data-perm="can_upload">${u.can_upload ? 'Revoke upload' : 'Allow upload'}</button>
+                            </div></td>
+                        </tr>`).join('');
+                } catch (err) { fail(tbody, 6, err); }
+            },
+            async catalog() {
+                const tbody = $('catalog-list');
+                try {
+                    const items = await api('/api/admin/catalog');
+                    tbody.innerHTML = items.length ? items.map(i => `
+                        <tr><td class="id">${i.id}</td><td>${esc(i.custom_name)}</td><td>${esc(i.category)}</td>
+                            <td>${i.item_type === 'None' ? 'Normal' : i.item_type === 'LimitedU' ? 'Limited U' : esc(i.item_type)}</td>
+                            <td class="num">${fmt(i.copies_left)}</td><td class="num">R$ ${fmt(i.price)}</td></tr>`).join('')
+                        : '<tr class="empty-row"><td colspan="6">No items yet</td></tr>';
+                } catch (err) { fail(tbody, 6, err); }
+            },
+            async transactions(params) {
+                const userId = params.get('user');
+                if (!userId) return;
+                $('tx-user-id').value = userId;
+                const tbody = $('transactions-list');
+                try {
+                    const txs = await api(`/api/admin/transactions/${encodeURIComponent(userId)}`);
+                    tbody.innerHTML = txs.length ? txs.map(tx => `
+                        <tr>
+                            <td>${esc(when(tx.timestamp))}</td><td>${esc(tx.type)}</td>
+                            <td class="num ${tx.amount > 0 ? 'pos' : tx.amount < 0 ? 'neg' : ''}">${tx.amount > 0 ? '+' : ''}${fmt(tx.amount)}</td>
+                            <td>${tx.site_item_id !== 'N/A' ? `<a class="item-link" href="/catalog/${encodeURIComponent(tx.site_item_id)}/item" target="_blank">#${esc(tx.site_item_id)}</a>` : '<span class="muted">–</span>'}</td>
+                        </tr>`).join('') : '<tr class="empty-row"><td colspan="4">No transactions</td></tr>';
+                } catch (err) { fail(tbody, 4, err); }
+            },
+            async moderation() {
+                const tbody = $('posts-list');
+                try {
+                    const posts = await api('/api/admin/posts');
+                    tbody.innerHTML = posts.length ? posts.map(p => `
+                        <tr>
+                            <td class="id">${p.id}</td><td>${esc(p.username)}</td><td class="wrap">${esc(p.body)}</td>
+                            <td class="num">${fmt(p.likes)}</td><td class="muted">${esc(when(p.timestamp))}</td>
+                            <td>${p.deleted_at ? '<span class="badge removed">Removed</span>' : '<span class="badge on">Live</span>'}</td>
+                            <td>${p.deleted_at ? '' : `<button class="outline danger" data-action="remove-post" data-post="${p.id}">Remove</button>`}</td>
+                        </tr>`).join('') : '<tr class="empty-row"><td colspan="7">No posts yet</td></tr>';
+                } catch (err) { fail(tbody, 7, err); }
+            },
+            async health() {
+                const grid = $('health-grid');
+                const card = (label, value) => `<div class="metric"><div class="metric-label">${label}</div><div class="metric-value" style="font-size: 20px; line-height: 28px;">${value}</div></div>`;
+                try {
+                    const h = await api('/api/admin/health');
+                    const up = h.uptimeSeconds, d = Math.floor(up / 86400), hr = Math.floor(up % 86400 / 3600), m = Math.floor(up % 3600 / 60);
+                    grid.innerHTML = [
+                        card('Status', '<span class="health-status">Online</span>'),
+                        card('Uptime', `${d ? d + 'd ' : ''}${hr}h ${m}m`),
+                        card('Database response', `${h.dbLatencyMs} ms`),
+                        card('Memory used', `${fmt(h.memoryMb.heapUsed)} MB <small style="font-size: 13px; color: var(--text-3);">of ${fmt(h.memoryMb.rss)} MB</small>`),
+                        card('Live connections', fmt(h.socketsConnected)),
+                        card('Pending trades', fmt(h.counts.pendingTrades)),
+                        card('Items owned', fmt(h.counts.inventory)),
+                        card('Runtime', `Node ${esc(h.nodeVersion)} · ${esc(h.environment)}`),
+                    ].join('');
+                    $('health-checked').textContent = `Checked ${new Date().toLocaleTimeString()}`;
+                } catch (err) {
+                    grid.innerHTML = card('Status', `<span class="health-status down">${esc(err.message)}</span>`);
                 }
-                return `
-                <tr>
-                    <td>${new Date(tx.timestamp).toLocaleString()}</td>
-                    <td>${esc(tx.type)}</td>
-                    <td class="num ${tx.amount > 0 ? 'pos' : tx.amount < 0 ? 'neg' : ''}">${tx.amount > 0 ? '+' : ''}${Number(tx.amount).toLocaleString()}</td>
-                    <td>${itemDisplay}</td>
-                </tr>
-            `}).join('');
+            },
+        };
+
+        function route() {
+            const params = new URLSearchParams(location.search);
+            const requested = params.get('tab');
+            const tab = document.querySelector(`.page[data-page="${CSS.escape(requested || '')}"]`) ? requested : 'users';
+            document.querySelectorAll('.page').forEach(p => { p.hidden = p.dataset.page !== tab; });
+            document.querySelectorAll('.nav-item[data-tab]').forEach(n => {
+                if (n.dataset.tab === tab) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
+            });
+            loaders[tab]?.(params);
+        }
+        const go = query => { history.pushState({}, '', `/admin.html?${query}`); route(); };
+
+        document.querySelector('.sidebar').addEventListener('click', e => {
+            const item = e.target.closest('[data-tab]');
+            if (item) go(`tab=${item.dataset.tab}`);
+        });
+
+        document.querySelector('main').addEventListener('click', async e => {
+            const btn = e.target.closest('button[data-action]');
+            if (!btn) return;
+            const { action, user, currency, perm, post: postId } = btn.dataset;
+            try {
+                if (action === 'tx') return go(`tab=transactions&user=${user}`);
+                if (action === 'give') {
+                    const amount = Number(prompt(`How much ${currency === 'robux' ? 'Robux' : 'Tix'} to give user ${user}?`));
+                    if (!Number.isInteger(amount) || amount <= 0) return;
+                    await post('/api/admin/give-currency', { userId: Number(user), currency, amount });
+                    loaders.users(); loadMetrics();
+                }
+                if (action === 'perm') { await post('/api/admin/toggle-perm', { userId: Number(user), perm }); loaders.users(); }
+                if (action === 'remove-post') {
+                    if (!confirm('Remove this post from the feed? It stays here for records.')) return;
+                    await api(`/api/posts/${postId}`, { method: 'DELETE' });
+                    loaders.moderation();
+                }
+            } catch (err) { if (err.message !== 'not-admin') alert(err.message); }
+        });
+
+        $('tx-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const id = $('tx-user-id').value;
+            if (id) go(`tab=transactions&user=${encodeURIComponent(id)}`);
+        });
+
+        // Upload forms send their fields as JSON; the server validates everything.
+        for (const [formId, url, statusId, done] of [
+            ['upload-form', '/api/admin/upload-item', 'upload-status', 'Item uploaded'],
+            ['game-form', '/api/admin/upload-game', 'game-status', 'Game uploaded'],
+        ]) {
+            $(formId).addEventListener('submit', async e => {
+                e.preventDefault();
+                const form = e.target, button = form.querySelector('button');
+                button.disabled = true;
+                try {
+                    await post(url, Object.fromEntries(new FormData(form)));
+                    $(statusId).textContent = done;
+                    form.reset();
+                    loadMetrics();
+                } catch (err) {
+                    $(statusId).textContent = `Error: ${err.message}`;
+                } finally { button.disabled = false; }
+            });
         }
 
-        async function uploadItem() {
-            const assetId = document.getElementById('assetId').value;
-            const custom_name = document.getElementById('customName').value;
-            const description = document.getElementById('description').value;
-            const price = document.getElementById('price').value;
-            const category = document.getElementById('category').value;
-            const item_type = document.getElementById('itemType').value;
-            const copies = document.getElementById('copies').value;
-
-            const res = await fetch('/api/admin/upload-item', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ assetId, custom_name, description, price, category, item_type, copies }) });
-            const data = await res.json();
-            if (data.success) document.getElementById('upload-status').innerText = "Item uploaded";
-            else document.getElementById('upload-status').innerText = "Error: " + data.error;
-        }
-
-        async function uploadGame() {
-            const name = document.getElementById('gameName').value;
-            const description = document.getElementById('gameDesc').value;
-            const thumbnail = document.getElementById('gameThumb').value;
-            const game_url = document.getElementById('gameUrl').value;
-
-            const res = await fetch('/api/admin/upload-game', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ name, description, thumbnail, game_url }) });
-            const data = await res.json();
-            if (data.success) document.getElementById('game-status').innerText = "Game uploaded";
-            else document.getElementById('game-status').innerText = "Error: " + data.error;
-        }
-
-        async function loadCatalog() {
-            const res = await fetch('/api/admin/catalog');
-            const catalog = await res.json();
-            document.getElementById('catalog-list').innerHTML = catalog.map(i => `
-                <tr><td class="id">${i.id}</td><td>${esc(i.custom_name)}</td><td>${esc(i.category)}</td><td>${i.item_type === 'None' ? 'Normal' : esc(i.item_type)}</td><td class="num">${Number(i.copies_left).toLocaleString()}</td><td class="num">R$ ${Number(i.price).toLocaleString()}</td></tr>
-            `).join('');
-        }
-
-        handleRouting();
+        window.addEventListener('popstate', route);
+        loadMetrics();
+        route();
     </script>
 </body>
 </html>

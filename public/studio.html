@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Avatar studio · Moneyium</title>
+    <style>
+        :root {
+            --bg-0: #0f0f10; --bg: #141415; --card: #19191b; --raised: #232325;
+            --line: rgba(237, 237, 237, 0.08); --line-strong: rgba(237, 237, 237, 0.14);
+            --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
+            --primary: #f9a825; --primary-ink: #1a1206; --neg: #e5484d;
+            --ease: cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        html { color-scheme: dark; }
+        body { font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; -webkit-font-smoothing: antialiased; }
+        button { font: inherit; color: inherit; }
+        :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+        header { position: sticky; top: 0; z-index: 10; height: 56px; padding: 0 16px; display: flex; align-items: center; gap: 16px; background: var(--bg-0); border-bottom: 1px solid var(--line); }
+        .logo { font-size: 17px; font-weight: 600; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 8px; }
+        .logo::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
+        header h1 { font-size: 14px; font-weight: 400; color: var(--text-3); }
+        .back { margin-left: auto; color: var(--text-2); text-decoration: none; height: 36px; padding: 0 12px; display: flex; align-items: center; border-radius: 8px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .back:hover { color: var(--text); background: var(--raised); }
+
+        /* Mobile first: stage on top, inventory below. Side by side from 900px. */
+        main { flex: 1; display: grid; gap: 16px; padding: 16px; }
+        .stage { position: relative; min-height: 360px; height: 60vh; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+        .stage canvas { display: block; }
+        .stage-note { position: absolute; left: 16px; right: 16px; bottom: 12px; text-align: center; color: var(--text-3); font-size: 12px; pointer-events: none; }
+        .stage-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--text-2); }
+
+        aside { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; min-height: 0; }
+        aside h2 { font-size: 16px; font-weight: 500; }
+        .hint { color: var(--text-3); font-size: 13px; margin: 4px 0 16px; }
+        .inventory { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; overflow-y: auto; align-content: start; }
+        .item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 120px; padding: 8px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; text-align: center; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
+        .item:hover { border-color: var(--line-strong); }
+        .item[aria-pressed="true"] { border-color: var(--primary); background: #2a2620; }
+        .item[aria-pressed="true"]::after { content: "On"; position: absolute; top: 6px; right: 6px; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 4px; background: var(--primary); color: var(--primary-ink); font-weight: 500; }
+        .item:disabled { opacity: 0.6; cursor: progress; }
+        .item img { width: 64px; height: 64px; object-fit: contain; }
+        .item-name { width: 100%; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .item-cat { font-size: 11px; color: var(--text-3); }
+        .empty { color: var(--text-3); }
+        .empty a { color: var(--text); }
+        .status { min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--neg); }
+
+        @media (min-width: 900px) {
+            main { grid-template-columns: minmax(0, 1fr) 340px; height: calc(100vh - 56px); }
+            .stage { height: auto; }
+        }
+        @media (prefers-reduced-motion: reduce) { * { transition-duration: 0ms !important; } }
+    </style>
+</head>
+<body>
+    <header>
+        <a class="logo" href="/">Moneyium</a>
+        <h1>Avatar studio</h1>
+        <a class="back" href="/">Back to site</a>
+    </header>
+    <main>
+        <section class="stage" id="stage" aria-label="Avatar preview">
+            <p class="stage-note" id="stage-note">Loading your avatar</p>
+        </section>
+        <aside aria-labelledby="inv-title">
+            <h2 id="inv-title">Inventory</h2>
+            <p class="hint">Tap an item to put it on or take it off. Hats, shirts and pants show on the model.</p>
+            <div class="inventory" id="inventory"></div>
+            <p class="status" id="status" role="status"></p>
+        </aside>
+    </main>
+
+    <script type="module">
+        import { createAvatar, fetchEquipped } from '/js/avatar3d.js';
+
+        const stage = document.getElementById('stage');
+        const note = document.getElementById('stage-note');
+        const list = document.getElementById('inventory');
+        const status = document.getElementById('status');
+        const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+        const avatar = createAvatar(stage);
+        if (!avatar) stage.innerHTML = '<p class="stage-error">Your browser can\'t show 3D graphics (WebGL is off or unsupported)</p>';
+        window.addEventListener('pagehide', () => avatar?.dispose());
+
+        function show({ inventory, equipped }) {
+            avatar?.setOutfit(equipped);
+            note.textContent = equipped.length ? `Wearing ${equipped.length} item${equipped.length === 1 ? '' : 's'}` : 'Default avatar';
+            list.innerHTML = inventory.length ? inventory.map(item => `
+                <button class="item" data-id="${Number(item.id)}" aria-pressed="${Number(item.is_wearing) === 1}">
+                    <img src="${esc(item.asset_image)}" alt="" loading="lazy">
+                    <span class="item-name" title="${esc(item.custom_name)}">${esc(item.custom_name)}</span>
+                    <span class="item-cat">${esc(item.category)}</span>
+                </button>`).join('')
+                : '<p class="empty">You don\'t own any items yet. <a href="/catalog">Browse the catalog</a></p>';
+        }
+
+        async function load() {
+            try {
+                show(await fetchEquipped());
+            } catch (err) {
+                if (err.message === 'signed-out') return location.replace('/');
+                note.textContent = '';
+                status.textContent = 'Could not load your inventory. Refresh to try again';
+            }
+        }
+
+        // One click handler for the whole list; buttons lock while a change is saving.
+        list.addEventListener('click', async e => {
+            const btn = e.target.closest('.item');
+            if (!btn || btn.disabled) return;
+            const wearing = btn.getAttribute('aria-pressed') === 'true';
+            list.querySelectorAll('.item').forEach(b => { b.disabled = true; });
+            status.textContent = '';
+            try {
+                const res = await fetch('/api/equip-item', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ itemId: Number(btn.dataset.id), equip: wearing ? 0 : 1 }),
+                });
+                if (!res.ok) status.textContent = (await res.json()).error || 'Could not change that item';
+            } catch {
+                status.textContent = 'Could not reach the server';
+            }
+            await load();
+        });
+
+        load();
+    </script>
+</body>
+</html>

@@ -47,6 +47,7 @@ app.use(helmet({
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ extended: true, limit: '100kb' }));
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules', 'three', 'build')));
 
 // Reject state-changing requests without JSON content-type.
 // Cross-origin HTML forms can't set application/json — kills the classic CSRF vector.
@@ -554,7 +555,10 @@ app.post('/api/update-bio', authenticate, writeLimiter, async (req, res, next) =
 
 // ─── CATALOG / ECONOMY ─────────────────────────────────────────────────
 app.get('/api/catalog', async (req, res, next) => {
-  try { res.json(await dbAll(`SELECT * FROM catalog`)); } catch (err) { next(err); }
+  try {
+    res.json(await dbAll(
+      `SELECT c.*, u.username AS creator_name FROM catalog c LEFT JOIN users u ON u.id = c.creator_id`));
+  } catch (err) { next(err); }
 });
 
 app.get('/api/catalog/:id', async (req, res, next) => {
@@ -921,6 +925,48 @@ app.delete('/api/posts/:id', authenticate, writeLimiter, async (req, res, next) 
 });
 
 // ─── ADMIN ─────────────────────────────────────────────────────────────
+// Dashboard metrics. "Items sold" counts catalog purchases ever made, including copies later sold back.
+app.get('/api/admin/stats', authenticate, requireAdmin, async (req, res, next) => {
+  try {
+    res.json(await dbGet(
+      `SELECT (SELECT COUNT(*) FROM users WHERE username != 'ROBLOX') AS totalUsers,
+              (SELECT COUNT(*) FROM transactions WHERE type = 'Purchase') AS itemsSold,
+              (SELECT COALESCE(SUM(robux), 0) FROM users) AS robuxInEconomy,
+              (SELECT balance FROM server_vault WHERE id = 1) AS vaultBalance`));
+  } catch (err) { next(err); }
+});
+
+app.get('/api/admin/health', authenticate, requireAdmin, async (req, res, next) => {
+  try {
+    const started = Date.now();
+    const counts = await dbGet(
+      `SELECT (SELECT COUNT(*) FROM users) AS users, (SELECT COUNT(*) FROM catalog) AS catalog,
+              (SELECT COUNT(*) FROM inventory) AS inventory, (SELECT COUNT(*) FROM trades WHERE status = 'pending') AS pendingTrades,
+              (SELECT COUNT(*) FROM posts WHERE deleted_at IS NULL) AS posts`);
+    const mem = process.memoryUsage();
+    res.json({
+      status: 'ok',
+      uptimeSeconds: Math.round(process.uptime()),
+      dbLatencyMs: Date.now() - started,
+      memoryMb: { rss: Math.round(mem.rss / 1048576), heapUsed: Math.round(mem.heapUsed / 1048576) },
+      nodeVersion: process.version,
+      environment: NODE_ENV,
+      socketsConnected: io.engine.clientsCount,
+      counts,
+    });
+  } catch (err) { next(err); }
+});
+
+// Feed moderation: newest posts including deleted ones, so admins can see what was removed.
+app.get('/api/admin/posts', authenticate, requireAdmin, async (req, res, next) => {
+  try {
+    res.json(await dbAll(
+      `SELECT p.id, p.body, p.timestamp, p.deleted_at, u.username,
+              (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes
+       FROM posts p JOIN users u ON u.id = p.user_id ORDER BY p.id DESC LIMIT 100`));
+  } catch (err) { next(err); }
+});
+
 app.get('/api/admin/vault', authenticate, requireAdmin, async (req, res, next) => {
   try {
     const { balance } = await dbGet(`SELECT balance FROM server_vault WHERE id = 1`);

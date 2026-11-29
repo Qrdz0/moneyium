@@ -73,7 +73,7 @@
         /* Top */
         .top-red-bar { background: var(--bg-0); border-bottom: 1px solid var(--line); text-align: center; padding: 6px 16px; font-size: 12px; color: var(--text-2); }
         .top-red-bar::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--neg); margin-right: 8px; vertical-align: 1px; }
-        .top-nav { height: 56px; background: var(--bg-0); padding: 0 24px; display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 24px; }
+        .top-nav { position: sticky; top: 0; z-index: 20; height: 56px; background: var(--bg-0); padding: 0 24px; display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 24px; }
         .logo { font-size: 17px; font-weight: 600; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 8px; width: 216px; }
         .logo::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
         .nav-links { display: flex; gap: 4px; }
@@ -221,7 +221,24 @@
         .legal-page-lead { color: var(--text); font-size: 15px; line-height: 26px; margin-bottom: 20px; }
         @media (max-width: 650px) { .legal-page-container { padding: 24px 16px; } .legal-page-title { font-size: 22px; } }
 
-        /* Catalog grid */
+        /* Catalog: 2 columns on phones, 3 on tablets, 4 on desktop. Borderless cards, image on top. */
+        .catalog-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
+        .catalog-head h2 { font-size: 24px; line-height: 32px; font-weight: 500; }
+        .catalog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 1120px; }
+        @media (min-width: 768px) { .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
+        @media (min-width: 1100px) { .catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .catalog-card { display: flex; flex-direction: column; background: var(--card); border-radius: 12px; overflow: hidden; color: var(--text); text-decoration: none; transition: transform 200ms var(--ease), background-color 200ms var(--ease); }
+        .catalog-card:hover, .catalog-card:focus-visible { transform: scale(1.02); background: #212123; }
+        .catalog-card:active { transform: scale(0.99); }
+        .catalog-thumb { aspect-ratio: 1; background: var(--raised); display: grid; place-items: center; }
+        .catalog-thumb img { width: 76%; height: 76%; object-fit: contain; }
+        .catalog-info { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .catalog-info p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cart-btn[aria-disabled="true"] { cursor: default; }
+        .studio-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+        @media (prefers-reduced-motion: reduce) { .catalog-card:hover, .catalog-card:focus-visible { transform: none; } }
+
+        /* Shared item grid (inventory, games) */
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; width: 100%; max-width: 1120px; }
         .item-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
         .item-card:hover { border-color: var(--line-strong); background: #1d1d1f; }
@@ -436,11 +453,16 @@
                 <a href="/catalog" onclick="navigateTo('/catalog'); return false;">Catalog</a>
                 <a href="/games" onclick="navigateTo('/games'); return false;">Games</a>
             </div>
-            <label class="search-bar"><i class="fa-solid fa-magnifying-glass"></i><input type="text" placeholder="Search" aria-label="Search"></label>
+            <form class="search-bar" role="search" onsubmit="searchCatalog(this.q.value); return false;">
+                <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                <input type="search" name="q" id="search-input" placeholder="Search the catalog" aria-label="Search the catalog" autocomplete="off"
+                    oninput="if (location.pathname === '/catalog') searchCatalog(this.value)">
+            </form>
             <div class="user-stats">
                 <span class="stat-robux" title="Robux"><i class="fa-solid fa-coins"></i><span id="nav-robux"></span></span>
                 <span title="Tix"><i class="fa-solid fa-ticket"></i><span id="nav-tix"></span></span>
                 <span class="level-chip" id="nav-level"></span>
+                <button class="icon-btn cart-btn" type="button" aria-disabled="true" title="Cart is coming soon" aria-label="Cart, coming soon"><i class="fa-solid fa-cart-shopping"></i></button>
                 <button class="icon-btn" onclick="logout()" title="Log out" aria-label="Log out"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
             </div>
         </div>
@@ -452,6 +474,7 @@
                 <div class="nav-item"><i class="fa-solid fa-comment-dots"></i> Messages</div>
                 <div class="nav-item"><i class="fa-solid fa-user-group"></i> Friends</div>
                 <div class="nav-item" data-path="/avatar" onclick="navigateTo('/users/' + currentUser.id + '/avatar')"><i class="fa-solid fa-shirt"></i> Avatar</div>
+                <a class="nav-item" href="/studio.html"><i class="fa-solid fa-cube"></i> 3D studio</a>
                 <div class="nav-item" data-path="/inventory" onclick="navigateTo('/users/' + currentUser.id + '/inventory')"><i class="fa-solid fa-bag-shopping"></i> Inventory</div>
                 <div class="nav-item" data-path="/trade" onclick="navigateTo('/trade')"><i class="fa-solid fa-right-left"></i> Trade</div>
                 <div class="nav-item" data-path="/games" onclick="navigateTo('/games')"><i class="fa-solid fa-gamepad"></i> Games</div>
@@ -1298,7 +1321,7 @@
             const equipped = currentInventory.filter(i => i.is_wearing === 1);
 
             container.innerHTML = `
-            <h2 class="page-title">Avatar</h2>
+            <div class="catalog-head page-title"><h2>Avatar</h2><a class="btn-secondary studio-link" href="/studio.html"><i class="fa-solid fa-cube" aria-hidden="true"></i> Open 3D studio</a></div>
             <div class="avatar-layout">
                 <div class="avatar-left">
                     <div class="avatar-preview" id="avatar-preview">
@@ -1367,15 +1390,41 @@
             handleRouting();
         }
 
+        function catalogCard(item) {
+            const href = `/catalog/${Number(item.id)}/${slugify(item.custom_name)}`;
+            const tag = item.copies_left <= 0 ? '<span class="item-tag out">Sold out</span>'
+                : item.item_type !== 'None' ? '<span class="item-tag">Limited</span>' : '';
+            return `
+                <a class="catalog-card" href="${href}" onclick="navigateTo(this.getAttribute('href')); return false;">
+                    <div class="catalog-thumb"><img src="${escapeHtml(item.asset_image)}" alt="${escapeHtml(item.custom_name)}" loading="lazy"></div>
+                    <div class="catalog-info">
+                        <p class="item-name" title="${escapeHtml(item.custom_name)}">${escapeHtml(item.custom_name)}</p>
+                        <p class="item-meta">By ${escapeHtml(item.creator_name || 'Unknown')}</p>
+                        <p class="item-price">${item.price === 0 ? 'Free' : `<i class="fa-solid fa-coins" aria-hidden="true"></i>${item.price.toLocaleString()}`}${tag}</p>
+                    </div>
+                </a>`;
+        }
+
+        // The search box filters by name or creator; ?q= keeps the search in the URL.
         function renderCatalog(container, items) {
-            container.innerHTML = `<h2 class="page-title">Catalog</h2><div class="grid">${items.map(item => `
-                <div class="item-card" tabindex="0" onclick="navigateTo('/catalog/${item.id}/${slugify(item.custom_name)}')" onkeydown="if (event.key === 'Enter') this.click()">
-                    <img src="${escapeHtml(item.asset_image)}" alt="">
-                    <p class="item-name" title="${escapeHtml(item.custom_name)}">${escapeHtml(item.custom_name)}</p>
-                    <p class="item-price">${item.price === 0 ? 'Free' : `<i class="fa-solid fa-coins"></i>${item.price.toLocaleString()}`}
-                        ${item.copies_left <= 0 ? '<span class="item-tag out">Sold out</span>' : item.item_type !== 'None' ? '<span class="item-tag">Limited</span>' : ''}</p>
+            const q = (new URLSearchParams(location.search).get('q') || '').trim();
+            document.getElementById('search-input').value = q;
+            const needle = q.toLowerCase();
+            const shown = needle ? items.filter(i => `${i.custom_name} ${i.creator_name || ''}`.toLowerCase().includes(needle)) : items;
+            container.innerHTML = `
+                <div class="catalog-head page-title">
+                    <h2>Catalog</h2>
+                    <span class="item-meta">${q ? `${shown.length.toLocaleString()} result${shown.length === 1 ? '' : 's'} for “${escapeHtml(q)}”` : `${items.length.toLocaleString()} items`}</span>
                 </div>
-            `).join('')}</div>`;
+                ${shown.length ? `<div class="catalog-grid">${shown.map(catalogCard).join('')}</div>`
+                    : `<p class="page-title empty" style="font-size: 14px;">No items match “${escapeHtml(q)}”</p>`}`;
+        }
+
+        function searchCatalog(value) {
+            const q = value.trim();
+            const url = q ? `/catalog?q=${encodeURIComponent(q)}` : '/catalog';
+            if (location.pathname === '/catalog') history.replaceState({}, '', url); else history.pushState({}, '', url);
+            handleRouting();
         }
 
         function renderInventory(container, items, category) {
