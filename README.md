@@ -12,6 +12,10 @@
 
 ---
 
+> **Educational Purpose Only: This is a sandbox project built to learn full-stack security, SQLite transactions, and authentication. It is not a commercial product.**
+>
+> What it shows: anti-dupe SQL transactions (`BEGIN IMMEDIATE`), bcrypt password auth and a Vitest test suite with race-condition cases.
+
 Moneyium is a from-scratch Roblox revival platform I build to learn how sites like this handle accounts, a virtual currency, limited items and trading on the backend. It uses no leaked source code.
 
 **It is a learning project, not a public service.** It is not affiliated with Roblox Corporation.
