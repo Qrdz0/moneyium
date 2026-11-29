@@ -181,6 +181,12 @@
         .profile-panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 20px; }
         .profile-about-text { line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 88px; }
         .profile-about-footer { display: flex; justify-content: flex-end; margin-top: 16px; }
+        .profile-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+        .post-actions { display: flex; gap: 4px; margin: 8px 0 0 -10px; }
+        .post-action { height: 32px; min-width: 44px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 8px; background: none; color: var(--text-3); font-variant-numeric: tabular-nums; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        .post-action:hover { color: var(--text); background: var(--raised); }
+        .post-action.liked { color: var(--primary); }
+        .post-action.danger:hover { color: var(--neg); }
         .profile-social { display: flex; gap: 8px; }
         .profile-social a { width: 32px; height: 32px; display: grid; place-items: center; color: var(--text-2); background: var(--raised); border: 1px solid var(--line); border-radius: 8px; text-decoration: none; transition: color 150ms var(--ease), border-color 150ms var(--ease); }
         .profile-social a:hover { color: var(--text); border-color: var(--line-strong); }
@@ -978,8 +984,48 @@
                                 </div>
                             </div>
                             <div class="post-text">${escapeHtml(p.body)}</div>
+                            <div class="post-actions">
+                                <button class="post-action ${p.liked ? 'liked' : ''}" onclick="toggleLike(${Number(p.id)}, this)" aria-pressed="${p.liked ? 'true' : 'false'}" aria-label="Like">
+                                    <i class="fa-${p.liked ? 'solid' : 'regular'} fa-heart"></i><span>${Number(p.likes || 0)}</span>
+                                </button>
+                                ${p.user_id === currentUser.id || currentUser.is_admin === 1 ? `<button class="post-action danger" onclick="deletePost(${Number(p.id)})" aria-label="Delete post"><i class="fa-regular fa-trash-can"></i></button>` : ''}
+                            </div>
                         </div>
                     </div>`;
+        }
+
+        async function toggleLike(postId, btn) {
+            const liked = btn.getAttribute('aria-pressed') === 'true';
+            try {
+                const res = await fetch(`/api/posts/${postId}/like`, { method: liked ? 'DELETE' : 'POST' });
+                const data = await res.json();
+                if (!res.ok) return alert(data.error);
+                btn.setAttribute('aria-pressed', String(data.liked));
+                btn.classList.toggle('liked', data.liked);
+                btn.innerHTML = `<i class="fa-${data.liked ? 'solid' : 'regular'} fa-heart"></i><span>${data.likes}</span>`;
+            } catch { alert('Could not reach the server'); }
+        }
+
+        function removePostFromFeed({ id }) {
+            document.querySelector(`#feed-list [data-post-id="${Number(id)}"]`)?.remove();
+        }
+
+        async function deletePost(postId) {
+            if (!confirm('Delete this post?')) return;
+            try {
+                const res = await fetch(`/api/posts/${postId}`, { method: 'DELETE' });
+                if (!res.ok) return alert((await res.json()).error);
+                removePostFromFeed({ id: postId });
+            } catch { alert('Could not reach the server'); }
+        }
+
+        // Follow, unfollow, friend request or accept, then reload the profile to show the new state.
+        async function socialAction(method, url) {
+            try {
+                const res = await fetch(url, { method });
+                if (!res.ok) return alert((await res.json()).error);
+                handleRouting();
+            } catch { alert('Could not reach the server'); }
         }
 
         // Inserts a post at the top of the feed if the feed is on screen and does not already show it.
@@ -1099,6 +1145,8 @@
                 if (location.pathname === '/trade') handleRouting();
             });
             socket.on('post:new', addPostToFeed);
+            socket.on('post:deleted', removePostFromFeed);
+            socket.on('friend:request', ({ from }) => showToast(`${from} sent you a friend request`));
         }
 
         async function renderGamesPage(container) {
@@ -1130,9 +1178,18 @@
                 : (isOwnProfile ? 'You have not written a bio yet.' : 'This user has not written a bio yet.');
             const rap = Number(u.rap || 0).toLocaleString();
 
-            // Friends / Followers are not modelled yet, so they report 0 rather than fake numbers.
-            const friendCount = 0;
-            const followerCount = 0;
+            const friendCount = Number(u.friends || 0);
+            const followerCount = Number(u.followers || 0);
+            const friendButton = {
+                friends: `<button class="btn-secondary" disabled>Friends</button>`,
+                sent: `<button class="btn-secondary" disabled>Request sent</button>`,
+                received: `<button class="btn-primary" onclick="socialAction('POST', '/api/friend/accept/${Number(u.incoming_request_id)}')">Accept friend request</button>`,
+            }[u.friend_status] || `<button class="btn-primary" onclick="socialAction('POST', '/api/friend/request/${Number(u.id)}')">Add friend</button>`;
+            const socialButtons = isOwnProfile ? '' : `
+                        <div class="profile-actions">
+                            ${friendButton}
+                            <button class="btn-secondary" onclick="socialAction('${u.following ? 'DELETE' : 'POST'}', '/api/follow/${Number(u.id)}')">${u.following ? 'Unfollow' : 'Follow'}</button>
+                        </div>`;
 
             container.innerHTML = `
             <div class="classic-profile">
@@ -1143,7 +1200,8 @@
                             <h1>${username}</h1>
                             ${u.is_verified ? '<i class="fa-solid fa-circle-check profile-verified" title="Verified"></i>' : ''}
                         </div>
-                        <div class="profile-status">${bio ? escapeHtml(bio) : 'No bio set.'}</div>
+                        <div class="profile-status">${bio ? escapeHtml(bio) : 'No bio set'}</div>
+                        ${socialButtons}
                         <div class="profile-stats" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
                             <div class="profile-stat">
                                 <div class="profile-stat-label">Friends</div>

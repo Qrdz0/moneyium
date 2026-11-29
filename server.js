@@ -51,7 +51,8 @@ app.use(express.static(path.join(__dirname, 'public')));
 // Reject state-changing requests without JSON content-type.
 // Cross-origin HTML forms can't set application/json — kills the classic CSRF vector.
 app.use((req, res, next) => {
-  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && !req.is('application/json')) {
+  const hasBody = req.headers['content-type'] || Number(req.headers['content-length']) > 0 || req.headers['transfer-encoding'];
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method) && hasBody && !req.is('application/json')) {
     return res.status(415).json({ error: 'Content-Type must be application/json' });
   }
   next();
@@ -219,7 +220,21 @@ async function setupDatabase() {
   )`);
   await dbRun(`CREATE TABLE IF NOT EXISTS posts (
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, body TEXT NOT NULL,
-    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, deleted_at DATETIME
+  )`);
+  if (!(await dbAll(`PRAGMA table_info(posts)`)).some(c => c.name === 'deleted_at')) {
+    await dbRun(`ALTER TABLE posts ADD COLUMN deleted_at DATETIME`);
+  }
+  await dbRun(`CREATE TABLE IF NOT EXISTS post_likes (
+    post_id INTEGER NOT NULL, user_id INTEGER NOT NULL, PRIMARY KEY (post_id, user_id)
+  )`);
+  await dbRun(`CREATE TABLE IF NOT EXISTS follows (
+    follower_id INTEGER NOT NULL, followee_id INTEGER NOT NULL,
+    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (follower_id, followee_id)
+  )`);
+  await dbRun(`CREATE TABLE IF NOT EXISTS friend_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT, sender_id INTEGER NOT NULL, receiver_id INTEGER NOT NULL,
+    status TEXT DEFAULT 'pending', timestamp DATETIME DEFAULT CURRENT_TIMESTAMP
   )`);
   await dbRun(`CREATE TABLE IF NOT EXISTS games (
     id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, description TEXT,
@@ -343,7 +358,107 @@ app.get('/api/user/:id', authenticate, async (req, res, next) => {
        JOIN catalog c ON i.catalog_id = c.id WHERE i.user_id = ?`,
       [user.id]
     );
-    res.json({ user, inventory: inv || [] });
+    const social = await dbGet(
+      `SELECT
+         (SELECT COUNT(*) FROM follows WHERE followee_id = $id) AS followers,
+         (SELECT COUNT(*) FROM friend_requests WHERE status = 'accepted' AND (sender_id = $id OR receiver_id = $id)) AS friends,
+         EXISTS(SELECT 1 FROM follows WHERE follower_id = $me AND followee_id = $id) AS following,
+         (SELECT CASE WHEN status = 'accepted' THEN 'friends'
+                      WHEN sender_id = $me THEN 'sent' ELSE 'received' END
+          FROM friend_requests WHERE status IN ('pending', 'accepted')
+            AND ((sender_id = $me AND receiver_id = $id) OR (sender_id = $id AND receiver_id = $me))
+          ORDER BY id DESC LIMIT 1) AS friend_status,
+         (SELECT id FROM friend_requests WHERE status = 'pending' AND sender_id = $id AND receiver_id = $me) AS incoming_request_id`,
+      { $id: user.id, $me: req.user.id }
+    );
+    res.json({ user: { ...user, ...social, following: Boolean(social.following) }, inventory: inv || [] });
+  } catch (err) { next(err); }
+});
+
+// ─── SOCIAL: FOLLOWS + FRIENDS ─────────────────────────────────────────
+// Loads the target user for a :id route, or answers 400/404 itself and returns null.
+async function targetUser(req, res) {
+  if (!isValidId(req.params.id)) { res.status(400).json({ error: 'Invalid user id' }); return null; }
+  const user = await dbGet(`SELECT id, username FROM users WHERE id = ?`, [req.params.id]);
+  if (!user) { res.status(404).json({ error: 'User not found' }); return null; }
+  return user;
+}
+
+app.post('/api/follow/:id', authenticate, writeLimiter, async (req, res, next) => {
+  try {
+    const target = await targetUser(req, res);
+    if (!target) return;
+    if (target.id === req.user.id) return res.status(400).json({ error: "You can't follow yourself" });
+    const { changes } = await dbRun(
+      `INSERT OR IGNORE INTO follows (follower_id, followee_id) VALUES (?, ?)`, [req.user.id, target.id]);
+    if (!changes) return res.status(400).json({ error: 'Already following' });
+    res.json({ success: true });
+  } catch (err) { next(err); }
+});
+
+app.delete('/api/follow/:id', authenticate, writeLimiter, async (req, res, next) => {
+  try {
+    const target = await targetUser(req, res);
+    if (!target) return;
+    await dbRun(`DELETE FROM follows WHERE follower_id = ? AND followee_id = ?`, [req.user.id, target.id]);
+    res.json({ success: true });
+  } catch (err) { next(err); }
+});
+
+app.get('/api/user/:id/followers', authenticate, async (req, res, next) => {
+  try {
+    const target = await targetUser(req, res);
+    if (!target) return;
+    res.json(await dbAll(
+      `SELECT u.id, u.username, u.is_verified FROM follows f JOIN users u ON u.id = f.follower_id
+       WHERE f.followee_id = ? ORDER BY f.timestamp DESC`, [target.id]));
+  } catch (err) { next(err); }
+});
+
+app.post('/api/friend/request/:id', authenticate, writeLimiter, async (req, res, next) => {
+  try {
+    const target = await targetUser(req, res);
+    if (!target) return;
+    if (target.id === req.user.id) return res.status(400).json({ error: "You can't friend yourself" });
+    await transaction(async () => {
+      const existing = await dbGet(
+        `SELECT id FROM friend_requests WHERE status IN ('pending', 'accepted')
+         AND ((sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?))`,
+        [req.user.id, target.id, target.id, req.user.id]);
+      if (existing) throw { status: 400, message: 'Already friends or a request is pending' };
+      await dbRun(`INSERT INTO friend_requests (sender_id, receiver_id) VALUES (?, ?)`, [req.user.id, target.id]);
+    });
+    io.to(`user:${target.id}`).emit('friend:request', { from: req.user.username });
+    res.json({ success: true });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+});
+
+// Accept or decline: only the receiver of a pending request can answer it.
+for (const [action, status] of [['accept', 'accepted'], ['decline', 'declined']]) {
+  app.post(`/api/friend/${action}/:requestId`, authenticate, writeLimiter, async (req, res, next) => {
+    try {
+      if (!isValidId(req.params.requestId)) return res.status(400).json({ error: 'Invalid request id' });
+      const { changes } = await dbRun(
+        `UPDATE friend_requests SET status = ? WHERE id = ? AND receiver_id = ? AND status = 'pending'`,
+        [status, req.params.requestId, req.user.id]);
+      if (!changes) return res.status(404).json({ error: 'Friend request not found' });
+      res.json({ success: true });
+    } catch (err) { next(err); }
+  });
+}
+
+app.get('/api/user/:id/friends', authenticate, async (req, res, next) => {
+  try {
+    const target = await targetUser(req, res);
+    if (!target) return;
+    res.json(await dbAll(
+      `SELECT u.id, u.username, u.is_verified FROM friend_requests r
+       JOIN users u ON u.id = CASE WHEN r.sender_id = ? THEN r.receiver_id ELSE r.sender_id END
+       WHERE r.status = 'accepted' AND (r.sender_id = ? OR r.receiver_id = ?)`,
+      [target.id, target.id, target.id]));
   } catch (err) { next(err); }
 });
 
@@ -708,12 +823,16 @@ app.post('/api/trade/respond', authenticate, tradeLimiter, async (req, res, next
 });
 
 // ─── FEED ──────────────────────────────────────────────────────────────
-const FEED_SQL = `SELECT p.id, p.body, p.timestamp, u.username, u.is_verified
-                  FROM posts p JOIN users u ON u.id = p.user_id`;
+// First placeholder is the viewer's id (for "liked"); deleted posts never show.
+const FEED_SQL = `SELECT p.id, p.user_id, p.body, p.timestamp, u.username, u.is_verified,
+                    (SELECT COUNT(*) FROM post_likes l WHERE l.post_id = p.id) AS likes,
+                    EXISTS(SELECT 1 FROM post_likes l WHERE l.post_id = p.id AND l.user_id = ?) AS liked
+                  FROM posts p JOIN users u ON u.id = p.user_id
+                  WHERE p.deleted_at IS NULL`;
 
 app.get('/api/feed', authenticate, async (req, res, next) => {
   try {
-    res.json({ posts: await dbAll(`${FEED_SQL} ORDER BY p.id DESC LIMIT 50`) });
+    res.json({ posts: await dbAll(`${FEED_SQL} ORDER BY p.id DESC LIMIT 50`, [req.user.id]) });
   } catch (err) { next(err); }
 });
 
@@ -722,9 +841,43 @@ app.post('/api/posts', authenticate, writeLimiter, async (req, res, next) => {
     const body = typeof req.body.body === 'string' ? req.body.body.trim() : '';
     if (!body || body.length > 280) return res.status(400).json({ error: 'Post must be 1–280 characters.' });
     const { lastID } = await dbRun(`INSERT INTO posts (user_id, body) VALUES (?, ?)`, [req.user.id, body]);
-    const post = await dbGet(`${FEED_SQL} WHERE p.id = ?`, [lastID]);
+    const post = await dbGet(`${FEED_SQL} AND p.id = ?`, [req.user.id, lastID]);
     io.to('feed').emit('post:new', post);
     res.json({ success: true, post });
+  } catch (err) { next(err); }
+});
+
+const livePost = id => isValidId(id)
+  ? dbGet(`SELECT id, user_id FROM posts WHERE id = ? AND deleted_at IS NULL`, [id]) : null;
+const likeCount = async id => (await dbGet(`SELECT COUNT(*) AS n FROM post_likes WHERE post_id = ?`, [id])).n;
+
+app.post('/api/posts/:id/like', authenticate, writeLimiter, async (req, res, next) => {
+  try {
+    const post = await livePost(req.params.id);
+    if (!post) return res.status(404).json({ error: 'Post not found' });
+    await dbRun(`INSERT OR IGNORE INTO post_likes (post_id, user_id) VALUES (?, ?)`, [post.id, req.user.id]);
+    res.json({ success: true, likes: await likeCount(post.id), liked: true });
+  } catch (err) { next(err); }
+});
+
+app.delete('/api/posts/:id/like', authenticate, writeLimiter, async (req, res, next) => {
+  try {
+    const post = await livePost(req.params.id);
+    if (!post) return res.status(404).json({ error: 'Post not found' });
+    await dbRun(`DELETE FROM post_likes WHERE post_id = ? AND user_id = ?`, [post.id, req.user.id]);
+    res.json({ success: true, likes: await likeCount(post.id), liked: false });
+  } catch (err) { next(err); }
+});
+
+// Soft delete: the row stays (for moderation records), it just leaves the feed. Author or admin only.
+app.delete('/api/posts/:id', authenticate, writeLimiter, async (req, res, next) => {
+  try {
+    const post = await livePost(req.params.id);
+    if (!post || (post.user_id !== req.user.id && req.user.is_admin !== 1))
+      return res.status(404).json({ error: 'Post not found' });
+    await dbRun(`UPDATE posts SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?`, [post.id]);
+    io.to('feed').emit('post:deleted', { id: post.id });
+    res.json({ success: true });
   } catch (err) { next(err); }
 });
 
