@@ -6,24 +6,33 @@
     <title>Moneyium</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        /* Design tokens. Neutral graphite chrome, gold reserved for actions, selection and money. */
+        /* Design tokens. Ink-dark surfaces, white text, one cyan accent for every main action. */
         :root {
-            --bg-0: #0f0f10;
-            --bg: #141415;
-            --card: #19191b;
-            --raised: #232325;
-            --line: rgba(237, 237, 237, 0.08);
-            --line-strong: rgba(237, 237, 237, 0.14);
-            --text: #ededed;
-            --text-2: #a1a1a6;
-            --text-3: #85858b;
-            --primary: #f9a825;
-            --primary-ink: #1a1206;
-            --pos: #4cc38a;
-            --neg: #e5484d;
-            --verified: #4f8ff7;
+            --bg-0: #0c0e13;
+            --bg: #111318;
+            --card: #1a1d24;
+            --raised: #222631;
+            --line: #2a2e39;
+            --line-strong: #363b48;
+            --text: #ffffff;
+            --text-2: #94a3b8;
+            --text-3: #94a3b8;
+            --primary: #22d3ee;
+            --primary-hover: #67e8f9;
+            --primary-ink: #04232b;
+            --primary-soft: rgba(34, 211, 238, 0.14);
+            --ghost-hover: rgba(255, 255, 255, 0.05);
+            --pos: #4ade80;
+            --neg: #f87171;
+            --verified: #60a5fa;
             --ease: cubic-bezier(0.22, 1, 0.36, 1);
             --mono: ui-monospace, "Cascadia Mono", "SF Mono", Consolas, monospace;
+            /* Type scale: 13 small, 15 body, 18 section, 32 page title */
+            --fs-sm: 13px;
+            --fs-body: 15px;
+            --fs-section: 18px;
+            --fs-title: 32px;
+            --content-pad: 48px;
             /* legacy names still used in templates */
             --border: var(--line-strong);
             --sidebar: var(--bg-0);
@@ -31,13 +40,13 @@
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         html { color-scheme: dark; }
-        body { font: 14px/20px "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; }
+        body { font: var(--fs-body)/22px "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); display: flex; flex-direction: column; height: 100vh; overflow: hidden; -webkit-font-smoothing: antialiased; }
         h1, h2, h3, h4, h5 { font-weight: 500; }
         a { color: inherit; }
         button, input, textarea, select { font: inherit; color: inherit; }
         button { cursor: pointer; }
         :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-        input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(249, 168, 37, 0.18); }
+        input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-soft); }
         .num, .serial { font-variant-numeric: tabular-nums; }
 
         /* Shared controls */
@@ -53,57 +62,47 @@
         .btn-primary, .post-btn, .buy-btn, .auth-box button, .bio-edit-box button, .profile-bio-edit button {
             height: 36px; padding: 0 16px; border: 0; border-radius: 8px; font-weight: 500;
             background: var(--primary); color: var(--primary-ink);
-            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
             transition: background-color 150ms var(--ease), transform 120ms var(--ease);
         }
-        .btn-primary:hover, .post-btn:hover, .buy-btn:hover, .auth-box button:hover, .bio-edit-box button:hover, .profile-bio-edit button:hover { background: #ffb938; }
+        .btn-primary:hover, .post-btn:hover, .buy-btn:hover, .auth-box button:hover, .bio-edit-box button:hover, .profile-bio-edit button:hover { background: var(--primary-hover); }
         .btn-cancel, .trade-btn, .legal-close, .btn-secondary {
             height: 36px; padding: 0 16px; border-radius: 8px; font-weight: 500;
-            background: var(--raised); color: var(--text); border: 1px solid var(--line);
+            background: transparent; color: var(--text); border: 1px solid var(--line-strong);
             transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
         }
-        .btn-cancel:hover, .trade-btn:hover, .legal-close:hover, .btn-secondary:hover { background: #2c2c2f; border-color: var(--line-strong); }
+        .btn-cancel:hover, .trade-btn:hover, .legal-close:hover, .btn-secondary:hover { background: var(--ghost-hover); border-color: var(--text-2); }
+        .btn-primary, .btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 20px; text-decoration: none; }
         button:active:not(:disabled) { transform: scale(0.98); }
         button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-        .page-title { width: 100%; max-width: 1120px; font-size: 24px; line-height: 32px; color: var(--text); margin-bottom: 24px; }
+        .page-title { width: 100%; max-width: 1120px; font-size: var(--fs-title); line-height: 40px; font-weight: 700; color: var(--text); margin-bottom: 32px; }
+        .section-title { font-size: var(--fs-section); line-height: 26px; font-weight: 600; margin-bottom: 16px; }
         .empty { color: var(--text-3); }
-        .serial { font-family: var(--mono); font-size: 12px; line-height: 20px; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 6px; display: inline-block; }
+        .serial { font-family: var(--mono); font-size: var(--fs-sm); line-height: 20px; color: var(--text-2); border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 6px; display: inline-block; }
 
         /* Top */
-        .top-red-bar { background: var(--bg-0); border-bottom: 1px solid var(--line); text-align: center; padding: 6px 16px; font-size: 12px; color: var(--text-2); }
+        .top-red-bar { background: var(--bg-0); border-bottom: 1px solid var(--line); text-align: center; padding: 6px 16px; font-size: var(--fs-sm); color: var(--text-2); }
         .top-red-bar::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--neg); margin-right: 8px; vertical-align: 1px; }
-        .top-nav { position: sticky; top: 0; z-index: 20; height: 56px; background: var(--bg-0); padding: 0 24px; display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 24px; }
-        .logo { font-size: 17px; font-weight: 600; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 8px; width: 216px; }
-        .logo::before { content: ""; width: 14px; height: 14px; border-radius: 4px; background: var(--primary); }
-        .nav-links { display: flex; gap: 4px; }
-        .nav-links a { color: var(--text-2); text-decoration: none; font-weight: 500; padding: 6px 10px; border-radius: 6px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
-        .nav-links a:hover { color: var(--text); background: var(--raised); }
-        .search-bar { flex: 1; max-width: 400px; height: 32px; padding: 0 12px; display: flex; align-items: center; gap: 8px; color: var(--text-3); }
+        .top-nav { position: sticky; top: 0; z-index: 20; height: 64px; background: var(--bg-0); padding: 0 32px; display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 32px; }
+        .logo { font-size: 18px; font-weight: 700; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 10px; width: 208px; flex-shrink: 0; }
+        .logo::before { content: ""; width: 16px; height: 16px; border-radius: 4px; background: var(--primary); }
+        .search-bar { flex: 1; max-width: 480px; height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 10px; color: var(--text-2); }
         .search-bar:focus-within { border-color: var(--primary); }
         .search-bar input { background: none; border: none; color: var(--text); outline: none; width: 100%; }
-        .user-stats { display: flex; gap: 16px; margin-left: auto; align-items: center; font-variant-numeric: tabular-nums; color: var(--text); }
-        .user-stats i { color: var(--text-3); margin-right: 4px; }
-        .user-stats .stat-robux i { color: var(--primary); }
-        .icon-btn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--text-3); transition: color 150ms var(--ease), background-color 150ms var(--ease); }
-        .icon-btn:hover { color: var(--text); background: var(--raised); }
-        .icon-btn i { margin: 0; color: inherit; }
+        .user-stats { display: flex; gap: 20px; margin-left: auto; align-items: center; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--text); }
+        .user-stats i { color: var(--text-2); margin-right: 6px; }
 
         .layout { display: flex; flex: 1; overflow: hidden; }
 
-        /* Sidebar */
-        .sidebar { width: 240px; flex-shrink: 0; background: var(--bg-0); border-right: 1px solid var(--line); padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
-        .nav-item { height: 36px; padding: 0 10px; color: var(--text-2); cursor: pointer; display: flex; align-items: center; gap: 10px; text-decoration: none; font-weight: 500; border-radius: 8px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
+        /* Sidebar: six destinations, nothing else. */
+        .sidebar { width: 240px; flex-shrink: 0; background: var(--bg-0); border-right: 1px solid var(--line); padding: 24px 16px; display: flex; flex-direction: column; gap: 4px; }
+        .nav-item { height: 44px; padding: 0 14px; color: var(--text-2); display: flex; align-items: center; gap: 12px; text-decoration: none; font-weight: 500; border-radius: 10px; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
         .nav-item:hover { color: var(--text); background: var(--card); }
-        .nav-item.active { color: var(--text); background: var(--raised); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06); }
+        .nav-item.active { color: var(--text); background: var(--raised); }
         .nav-item.active i { color: var(--primary); }
-        .nav-item i { width: 16px; text-align: center; font-size: 14px; color: var(--text-3); }
-        .category-header { padding: 24px 10px 8px; color: var(--text-3); font-size: 12px; }
-        .cat-item { height: 32px; display: flex; align-items: center; padding: 0 10px 0 36px; color: var(--text-2); border-radius: 8px; cursor: pointer; transition: color 150ms var(--ease), background-color 150ms var(--ease); }
-        .cat-item:hover { color: var(--text); background: var(--card); }
-        .cat-item.active { color: var(--text); background: var(--raised); }
+        .nav-item i { width: 18px; text-align: center; font-size: 16px; color: var(--text-2); }
 
-        .content { flex: 1; padding: 32px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
+        .content { flex: 1; padding: var(--content-pad) 40px 80px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
 
         /* Home */
         .home-wrapper { display: flex; gap: 24px; width: 100%; max-width: 1120px; align-items: flex-start; }
@@ -119,27 +118,27 @@
         .post-meta { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
         .post-avatar { width: 36px; height: 36px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-2); font-weight: 500; }
         .post-author { font-weight: 500; display: flex; align-items: center; gap: 6px; }
-        .post-time { color: var(--text-3); font-size: 12px; line-height: 16px; }
+        .post-time { color: var(--text-3); font-size: var(--fs-sm); line-height: 16px; }
         .post-text { color: var(--text); line-height: 22px; white-space: pre-wrap; overflow-wrap: anywhere; }
         .post-attachment { background: var(--raised); border: 1px solid var(--line); border-radius: 8px; padding: 8px; display: flex; align-items: center; gap: 12px; margin-top: 12px; }
         .post-attachment img { width: 48px; height: 48px; object-fit: contain; border-radius: 4px; background: var(--bg); }
         .attachment-info h5 { font-size: 14px; margin-bottom: 4px; }
-        .attachment-info p { color: var(--text-3); font-size: 12px; }
+        .attachment-info p { color: var(--text-3); font-size: var(--fs-sm); }
 
         .right-column { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
         .side-header { font-size: 14px; font-weight: 500; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: baseline; }
-        .side-header span { color: var(--text-3); font-size: 12px; font-weight: 400; cursor: pointer; }
+        .side-header span { color: var(--text-3); font-size: var(--fs-sm); font-weight: 400; cursor: pointer; }
         .side-header span:hover { color: var(--text); }
         .event-item, .friend-item { display: flex; align-items: center; gap: 12px; }
         .event-item + .event-item, .friend-item + .friend-item { margin-top: 12px; }
         .event-date { width: 44px; height: 44px; border: 1px solid var(--line-strong); border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
         .event-date h4 { font-size: 16px; line-height: 18px; font-variant-numeric: tabular-nums; }
-        .event-date p { color: var(--text-3); font-size: 11px; line-height: 14px; }
+        .event-date p { color: var(--text-3); font-size: var(--fs-sm); line-height: 14px; }
         .event-info h5, .friend-info h5 { font-size: 14px; }
-        .event-info p, .friend-info p { color: var(--text-3); font-size: 12px; line-height: 16px; }
-        .friend-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-3); font-size: 12px; }
+        .event-info p, .friend-info p { color: var(--text-3); font-size: var(--fs-sm); line-height: 16px; }
+        .friend-avatar { width: 32px; height: 32px; border-radius: 50%; background: var(--raised); display: grid; place-items: center; color: var(--text-3); font-size: var(--fs-sm); }
         .blog-item + .blog-item { margin-top: 12px; }
-        .blog-item small { color: var(--text-3); font-size: 12px; display: block; }
+        .blog-item small { color: var(--text-3); font-size: var(--fs-sm); display: block; }
         .blog-item div { font-weight: 500; margin: 2px 0; }
 
         /* About */
@@ -149,12 +148,16 @@
         .about-text strong { color: var(--text); font-weight: 500; }
         .about-sign { color: var(--text); text-align: right; margin-top: 32px; }
 
+        /* Phones: the sidebar becomes a fixed bottom tab bar. */
         @media (max-width: 760px) {
-            .top-nav { height: auto; flex-wrap: wrap; gap: 8px 16px; padding: 12px 16px; }
+            .top-nav { height: auto; flex-wrap: wrap; gap: 12px 16px; padding: 12px 16px; }
             .logo { width: auto; }
             .search-bar { order: 4; flex: 1 1 100%; max-width: none; }
-            .sidebar { display: none; }
-            .content { padding: 16px; }
+            .sidebar { position: fixed; inset: auto 0 0 0; z-index: 30; width: auto; height: 64px; padding: 0 4px env(safe-area-inset-bottom); flex-direction: row; justify-content: space-around; border-right: 0; border-top: 1px solid var(--line); }
+            .nav-item { flex: 1; height: 64px; padding: 0; flex-direction: column; justify-content: center; gap: 4px; font-size: var(--fs-sm); border-radius: 0; }
+            .nav-item:hover, .nav-item.active { background: none; }
+            .nav-item.active { color: var(--primary); }
+            .content { padding: 24px 16px 96px; }
             .home-wrapper { flex-direction: column; }
             .right-column, .feed-column { width: 100%; }
         }
@@ -172,7 +175,7 @@
         .profile-stat { min-width: 0; padding: 0 16px; border-right: 1px solid var(--line); }
         .profile-stat:first-child { padding-left: 0; }
         .profile-stat:last-child { border-right: none; padding-right: 0; }
-        .profile-stat-label { color: var(--text-3); font-size: 12px; }
+        .profile-stat-label { color: var(--text-3); font-size: var(--fs-sm); }
         .profile-stat-value { font-size: 24px; line-height: 32px; font-weight: 500; font-variant-numeric: tabular-nums; }
         .profile-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); }
         .profile-tab { position: relative; background: none; border: none; color: var(--text-2); padding: 12px 4px; margin-right: 16px; font-weight: 500; }
@@ -206,7 +209,7 @@
         /* Legal (in-app) */
         .legal-page-container { width: 100%; max-width: 760px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 40px; color: var(--text-2); }
         .legal-page-title { color: var(--text); font-size: 28px; line-height: 36px; margin-bottom: 4px; }
-        .legal-page-updated { color: var(--text-3); font-size: 12px; margin-bottom: 24px; }
+        .legal-page-updated { color: var(--text-3); font-size: var(--fs-sm); margin-bottom: 24px; }
         .legal-page-content h2, .legal-body h2 { color: var(--text); font-size: 17px; line-height: 24px; margin: 32px 0 8px; }
         .legal-page-content h3, .legal-body h3 { color: var(--text); font-size: 15px; margin: 16px 0 8px; }
         .legal-page-content p, .legal-page-content li { line-height: 24px; margin-bottom: 12px; }
@@ -221,34 +224,35 @@
         .legal-page-lead { color: var(--text); font-size: 15px; line-height: 26px; margin-bottom: 20px; }
         @media (max-width: 650px) { .legal-page-container { padding: 24px 16px; } .legal-page-title { font-size: 22px; } }
 
-        /* Catalog: 2 columns on phones, 3 on tablets, 4 on desktop. Borderless cards, image on top. */
+        /* Catalog: 1 column on small phones, then 2, 3 and 4. Cards are flat with a hairline border. */
         .catalog-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; }
-        .catalog-head h2 { font-size: 24px; line-height: 32px; font-weight: 500; }
-        .catalog-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; width: 100%; max-width: 1120px; }
-        @media (min-width: 768px) { .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; } }
-        @media (min-width: 1100px) { .catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-        .catalog-card { display: flex; flex-direction: column; background: var(--card); border-radius: 12px; overflow: hidden; color: var(--text); text-decoration: none; transition: transform 200ms var(--ease), background-color 200ms var(--ease); }
-        .catalog-card:hover, .catalog-card:focus-visible { transform: scale(1.02); background: #212123; }
-        .catalog-card:active { transform: scale(0.99); }
-        .catalog-thumb { aspect-ratio: 1; background: var(--raised); display: grid; place-items: center; }
-        .catalog-thumb img { width: 76%; height: 76%; object-fit: contain; }
-        .catalog-info { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .catalog-head h2 { font-size: var(--fs-title); line-height: 40px; font-weight: 700; }
+        .catalog-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; width: 100%; max-width: 1120px; }
+        @media (min-width: 480px) { .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+        @media (min-width: 900px) { .catalog-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; } }
+        @media (min-width: 1200px) { .catalog-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+        .catalog-card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; color: var(--text); text-decoration: none; cursor: pointer; font: inherit; text-align: left; padding: 0; transition: border-color 150ms var(--ease); }
+        .catalog-card:hover, .catalog-card:focus-visible { border-color: var(--primary); }
+        .catalog-thumb { aspect-ratio: 1; display: grid; place-items: center; }
+        .catalog-thumb img { width: 80%; height: 80%; object-fit: contain; }
+        .catalog-info { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; min-width: 0; border-top: 1px solid var(--line); }
         .catalog-info p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .catalog-info .item-name { font-size: var(--fs-body); font-weight: 600; }
+        .catalog-info .item-price { font-weight: 600; }
         .cart-btn[aria-disabled="true"] { cursor: default; }
         .studio-link { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
-        @media (prefers-reduced-motion: reduce) { .catalog-card:hover, .catalog-card:focus-visible { transform: none; } }
 
         /* Shared item grid (inventory, games) */
         .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 16px; width: 100%; max-width: 1120px; }
         .item-card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 8px 8px 12px; cursor: pointer; display: flex; flex-direction: column; gap: 4px; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
-        .item-card:hover { border-color: var(--line-strong); background: #1d1d1f; }
+        .item-card:hover { border-color: var(--line-strong); }
         .item-card img { width: 100%; aspect-ratio: 1; object-fit: contain; background: var(--raised); border-radius: 8px; padding: 16px; margin-bottom: 8px; }
         .item-card p { padding: 0 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
         .item-name { font-weight: 500; }
-        .item-meta { color: var(--text-3); font-size: 12px; }
+        .item-meta { color: var(--text-3); font-size: var(--fs-sm); }
         .item-price { color: var(--text); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
-        .item-price i { color: var(--primary); font-size: 12px; }
-        .item-tag { margin-left: auto; color: var(--text-3); font-size: 12px; }
+        .item-price i { color: var(--text-2); font-size: var(--fs-sm); }
+        .item-tag { margin-left: auto; color: var(--text-3); font-size: var(--fs-sm); }
         .item-tag.out { color: var(--neg); }
 
         /* Item detail */
@@ -259,7 +263,7 @@
         .item-detail-type { color: var(--text-2); }
         .item-detail-desc { color: var(--text-2); line-height: 22px; flex: 1; }
         .item-detail-price { font-size: 24px; line-height: 32px; font-variant-numeric: tabular-nums; margin: 8px 0 16px; }
-        .item-detail-price small { display: block; font-size: 12px; line-height: 16px; color: var(--text-3); }
+        .item-detail-price small { display: block; font-size: var(--fs-sm); line-height: 16px; color: var(--text-3); }
         .item-detail-price i { color: var(--primary); font-size: 18px; }
         .buy-btn { height: 40px; padding: 0 24px; align-self: flex-start; }
         .buy-btn.soldout { background: var(--raised); color: var(--text-3); box-shadow: none; cursor: not-allowed; }
@@ -268,20 +272,20 @@
         .owners-count { color: var(--text-3); font-weight: 400; margin-left: 4px; font-variant-numeric: tabular-nums; }
         .owners-table-wrap { overflow-x: auto; margin: 0 -20px; }
         .owners-table { width: 100%; border-collapse: collapse; }
-        .owners-table th { color: var(--text-3); font-size: 12px; font-weight: 400; text-align: left; height: 36px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+        .owners-table th { color: var(--text-3); font-size: var(--fs-sm); font-weight: 400; text-align: left; height: 36px; padding: 0 20px; border-bottom: 1px solid var(--line); }
         .owners-table td { height: 52px; padding: 0 20px; border-bottom: 1px solid var(--line); white-space: nowrap; }
         .owners-table tr:last-child td { border-bottom: none; }
         .owner-action { text-align: right; width: 1%; }
         .owner-name { font-weight: 500; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
         .owner-name:hover { text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
         .verified-badge { color: var(--verified); font-size: 13px; }
-        .owner-time { color: var(--text-3); font-size: 12px; }
+        .owner-time { color: var(--text-3); font-size: var(--fs-sm); }
         .serial-of { color: var(--text-3); }
         /* Low serials on a Limited U: a gold plate with a soft static glow. */
-        .serial.serial-legendary { color: var(--primary); border-color: rgba(249, 168, 37, 0.6); background: rgba(249, 168, 37, 0.08); box-shadow: 0 0 12px rgba(249, 168, 37, 0.35); }
-        .serial.serial-legendary .serial-of { color: rgba(249, 168, 37, 0.7); }
+        .serial.serial-legendary { color: var(--primary); border-color: var(--primary); background: var(--primary-soft); box-shadow: 0 0 12px rgba(34, 211, 238, 0.35); }
+        .serial.serial-legendary .serial-of { color: var(--primary); opacity: 0.75; }
         .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-        .premium-badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 4px; font-size: 12px; font-weight: 500; color: var(--primary-ink); background: var(--primary); }
+        .premium-badge { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 8px; border-radius: 4px; font-size: var(--fs-sm); font-weight: 500; color: var(--primary-ink); background: var(--primary); }
         @media (max-width: 640px) {
             .owners-table .owner-time { display: none; }
             .owners-table th, .owners-table td { padding: 0 12px; }
@@ -302,7 +306,7 @@
         .trade-actions { display: flex; gap: 8px; align-items: center; }
         .trade-actions .waiting { color: var(--text-3); font-size: 13px; }
         .btn-accept { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid transparent; background: var(--primary); color: var(--primary-ink); font-weight: 500; transition: background-color 150ms var(--ease); }
-        .btn-accept:hover { background: #ffb938; }
+        .btn-accept:hover { background: var(--primary-hover); }
         .btn-decline { height: 32px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font-weight: 500; transition: color 150ms var(--ease), border-color 150ms var(--ease); }
         .btn-decline:hover { color: var(--neg); border-color: rgba(229, 72, 77, 0.4); }
 
@@ -319,10 +323,10 @@
         .avatar-skeleton .sk-head { width: 56px; height: 56px; border-radius: 12px; }
         .avatar-skeleton .sk-body { width: 136px; height: 88px; }
         .avatar-skeleton .sk-legs { width: 88px; height: 104px; }
-        .avatar-skeleton p { margin-top: 12px; color: var(--text-3); font-size: 12px; }
+        .avatar-skeleton p { margin-top: 12px; color: var(--text-3); font-size: var(--fs-sm); }
         @keyframes skeleton-pulse { from { opacity: 0.45; } to { opacity: 1; } }
         .paper-doll-base { filter: drop-shadow(0 16px 24px rgba(0, 0, 0, 0.45)); }
-        .avatar-render-note { position: absolute; bottom: 12px; left: 16px; right: 16px; text-align: center; color: var(--text-3); font-size: 12px; }
+        .avatar-render-note { position: absolute; bottom: 12px; left: 16px; right: 16px; text-align: center; color: var(--text-3); font-size: var(--fs-sm); }
         .paper-doll { position: relative; width: 200px; height: 320px; max-width: 100%; flex-shrink: 0; }
         .paper-doll-base { width: 100%; height: 100%; display: block; }
         .wearing-title { margin-top: 16px; color: var(--text-2); font-size: 13px; }
@@ -339,7 +343,7 @@
         .small-item:hover { border-color: var(--line-strong); }
         .small-item.equipped { border-color: var(--primary); }
         .small-item img { width: 60px; height: 60px; object-fit: contain; }
-        .small-item p { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .small-item p { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .sell-btn { margin: 8px 4px 0; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--raised); color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; transition: color 150ms var(--ease), border-color 150ms var(--ease); }
         .sell-btn:hover { color: var(--text); border-color: var(--line-strong); }
         @media (max-width: 760px) { .avatar-layout, .item-detail-container { flex-direction: column; } .item-detail-img { width: 100%; height: 240px; } }
@@ -360,16 +364,62 @@
         .buy-summary img { width: 96px; height: 96px; padding: 8px; object-fit: contain; background: var(--raised); border-radius: 8px; }
         .buy-summary p { color: var(--text-2); }
         .buy-summary strong { display: block; color: var(--text); font-size: 16px; font-weight: 500; margin-bottom: 4px; }
-        .buy-summary .num i { color: var(--primary); font-size: 12px; margin-right: 4px; }
+        .buy-summary .num i { color: var(--primary); font-size: var(--fs-sm); margin-right: 4px; }
         .trade-item-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; max-height: 232px; overflow-y: auto; background: var(--bg-0); padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
         .trade-item { position: relative; background: var(--raised); border: 1px solid var(--line); padding: 8px 4px; border-radius: 8px; cursor: pointer; text-align: center; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
         .trade-item:hover { border-color: var(--line-strong); }
-        .trade-item.selected { border-color: var(--primary); background: #2a2620; }
+        .trade-item.selected { border-color: var(--primary); background: var(--primary-soft); }
         .trade-item.selected::after { content: "\f00c"; font: 900 9px "Font Awesome 6 Free"; position: absolute; top: 4px; right: 4px; width: 16px; height: 16px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); display: grid; place-items: center; }
         .trade-item img { width: 44px; height: 44px; object-fit: contain; }
-        .trade-item p { font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .trade-summary { margin-top: 8px; color: var(--text-3); font-size: 12px; font-variant-numeric: tabular-nums; }
+        .trade-item p { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .trade-summary { margin-top: 8px; color: var(--text-3); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
         .hidden { display: none !important; }
+
+        /* Settings: simple grouped link lists */
+        .settings { width: 100%; max-width: 720px; display: flex; flex-direction: column; gap: 32px; }
+        .settings-group { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+        .settings-row { display: flex; align-items: center; gap: 14px; min-height: 56px; padding: 0 20px; color: var(--text); text-decoration: none; border: 0; border-bottom: 1px solid var(--line); background: none; width: 100%; text-align: left; font: inherit; cursor: pointer; transition: background-color 150ms var(--ease); }
+        .settings-row:last-child { border-bottom: 0; }
+        .settings-row:hover { background: var(--ghost-hover); }
+        .settings-row i { width: 18px; text-align: center; color: var(--text-2); }
+        .settings-row small { margin-left: auto; color: var(--text-2); font-size: var(--fs-sm); }
+        .settings-row.danger { color: var(--neg); }
+        .settings-row.danger i { color: var(--neg); }
+
+        /* Profile: two columns on desktop (identity left, stats + wearing right), stacked on phones */
+        .profile-grid { width: 100%; max-width: 1120px; display: grid; gap: 24px; }
+        @media (min-width: 900px) { .profile-grid { grid-template-columns: 360px minmax(0, 1fr); align-items: start; } }
+        .panel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; }
+        .panel + .panel { margin-top: 24px; }
+        .profile-id { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+        .profile-id .profile-avatar { width: 112px; height: 112px; font-size: 44px; }
+        .profile-id h1 { font-size: 28px; line-height: 34px; font-weight: 700; overflow-wrap: anywhere; }
+        .profile-level { color: var(--text-2); font-size: var(--fs-sm); }
+        .profile-bio { color: var(--text); line-height: 24px; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 16px; border-top: 1px solid var(--line); width: 100%; }
+        .profile-bio.empty { color: var(--text-2); }
+        .stat-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+        .stat-row > div + div { border-left: 1px solid var(--line); padding-left: 24px; }
+        .stat-label { color: var(--text-2); font-size: var(--fs-sm); }
+        .stat-value { font-size: 28px; line-height: 36px; font-weight: 700; font-variant-numeric: tabular-nums; }
+        .wearing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+        .wearing-grid figure { background: var(--raised); border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: center; }
+        .wearing-grid img { width: 64px; height: 64px; object-fit: contain; }
+        .wearing-grid figcaption { font-size: var(--fs-sm); color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+        .panel-head .section-title { margin: 0; }
+        .text-link { color: var(--primary); text-decoration: none; font-size: var(--fs-sm); font-weight: 600; }
+        .text-link:hover { text-decoration: underline; }
+
+        /* Inventory: category chips above a uniform grid; actions live in the item modal */
+        .chips { width: 100%; max-width: 1120px; display: flex; flex-wrap: wrap; gap: 8px; margin: -8px 0 24px; }
+        .chip { height: 36px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--text-2); font-weight: 500; transition: color 150ms var(--ease), border-color 150ms var(--ease), background-color 150ms var(--ease); }
+        .chip:hover { color: var(--text); border-color: var(--text-2); }
+        .chip[aria-pressed="true"] { color: var(--primary-ink); background: var(--primary); border-color: var(--primary); }
+        .item-modal-body { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; }
+        .item-modal-body img { width: 160px; height: 160px; object-fit: contain; }
+        .item-modal-body h3 { font-size: var(--fs-section); font-weight: 600; }
+        .item-modal-meta { color: var(--text-2); font-size: var(--fs-sm); }
+        .modal-footer .btn-primary, .modal-footer .btn-secondary { flex: 1; }
 
         /* Toast for realtime events */
         .toast { position: fixed; right: 24px; bottom: 24px; z-index: 2000; background: var(--card); border: 1px solid var(--line-strong); border-radius: 12px; padding: 12px 16px; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); display: flex; align-items: center; gap: 10px; opacity: 0; transform: translateY(8px); pointer-events: none; transition: opacity 200ms var(--ease), transform 300ms var(--ease); }
@@ -384,16 +434,16 @@
         .auth-sub { color: var(--text-2); margin-bottom: 24px; }
         .auth-box input { width: 100%; height: 40px; padding: 0 12px; margin-bottom: 12px; outline: none; }
         .auth-box button { width: 100%; height: 40px; margin-bottom: 8px; }
-        .auth-box #register-btn { background: var(--raised); color: var(--text); border: 1px solid var(--line); box-shadow: none; }
-        .auth-box #register-btn:hover:not(:disabled) { background: #2c2c2f; }
+        .auth-box #register-btn { background: transparent; color: var(--text); border: 1px solid var(--line-strong); box-shadow: none; }
+        .auth-box #register-btn:hover:not(:disabled) { background: var(--ghost-hover); border-color: var(--text-2); }
         .bio-edit-box { display: flex; gap: 8px; margin-top: 12px; }
         .bio-edit-box input { flex: 1; height: 36px; padding: 0 12px; }
-        .tos-consent { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 16px; color: var(--text-2); font-size: 12px; line-height: 18px; }
+        .tos-consent { display: flex; align-items: flex-start; gap: 8px; margin: 8px 0 16px; color: var(--text-2); font-size: var(--fs-sm); line-height: 18px; }
         .tos-consent input[type="checkbox"] { margin: 1px 0 0; width: 16px; height: 16px; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
         .tos-consent a { color: var(--text); text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 2px; }
         .tos-consent a:hover { text-decoration-color: var(--primary); }
         .auth-error { color: var(--neg); text-align: center; margin-top: 8px; font-size: 13px; min-height: 20px; }
-        .auth-legal-links { display: flex; justify-content: center; gap: 8px; margin-top: 16px; font-size: 12px; color: var(--text-3); }
+        .auth-legal-links { display: flex; justify-content: center; gap: 8px; margin-top: 16px; font-size: var(--fs-sm); color: var(--text-3); }
         .auth-legal-links a { color: var(--text-3); text-decoration: none; }
         .auth-legal-links a:hover { color: var(--text); }
 
@@ -402,12 +452,12 @@
         .legal-box { width: 100%; max-width: 860px; height: 88vh; background: var(--card); border: 1px solid var(--line-strong); border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; }
         .legal-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
         .legal-header h1 { font-size: 18px; line-height: 24px; }
-        .legal-header .legal-meta { color: var(--text-3); font-size: 12px; margin-top: 2px; }
+        .legal-header .legal-meta { color: var(--text-3); font-size: var(--fs-sm); margin-top: 2px; }
         .legal-close i { margin-right: 6px; }
         .legal-body { padding: 32px 40px; overflow-y: auto; flex: 1; color: var(--text-2); line-height: 24px; scrollbar-width: thin; scrollbar-color: var(--raised) transparent; }
         .legal-body h2:first-child { margin-top: 0; }
         .legal-body p, .legal-body li { margin-bottom: 12px; }
-        .legal-footer { padding: 12px 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0; font-size: 12px; color: var(--text-3); }
+        .legal-footer { padding: 12px 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-shrink: 0; font-size: var(--fs-sm); color: var(--text-3); }
         .legal-footer a { color: var(--text-2); text-decoration: none; }
         .legal-footer a:hover { color: var(--text); }
         @media (max-width: 650px) {
@@ -417,8 +467,6 @@
         }
 
         @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: 0ms !important; animation: none !important; } }
-        .level-chip { display: flex; align-items: center; gap: 6px; }
-        .level-chip .premium { color: var(--primary); font-size: 12px; }
     </style>
 
 </head>
@@ -448,54 +496,26 @@
     <div id="app" class="hidden" style="display: flex; flex-direction: column; height: 100vh;">
         <div class="top-red-bar">Moneyium will never ask for your email address. Be cautious of TikTok accounts impersonating Moneyium staff.</div>
         <div class="top-nav">
-            <a href="/" class="logo">Moneyium</a>
-            <div class="nav-links">
-                <a href="/catalog" onclick="navigateTo('/catalog'); return false;">Catalog</a>
-                <a href="/games" onclick="navigateTo('/games'); return false;">Games</a>
-            </div>
+            <a href="/" class="logo" onclick="navigateTo('/'); return false;">Moneyium</a>
             <form class="search-bar" role="search" onsubmit="searchCatalog(this.q.value); return false;">
                 <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
                 <input type="search" name="q" id="search-input" placeholder="Search the catalog" aria-label="Search the catalog" autocomplete="off"
                     oninput="if (location.pathname === '/catalog') searchCatalog(this.value)">
             </form>
             <div class="user-stats">
-                <span class="stat-robux" title="Robux"><i class="fa-solid fa-coins"></i><span id="nav-robux"></span></span>
-                <span title="Tix"><i class="fa-solid fa-ticket"></i><span id="nav-tix"></span></span>
-                <span class="level-chip" id="nav-level"></span>
-                <button class="icon-btn cart-btn" type="button" aria-disabled="true" title="Cart is coming soon" aria-label="Cart, coming soon"><i class="fa-solid fa-cart-shopping"></i></button>
-                <button class="icon-btn" onclick="logout()" title="Log out" aria-label="Log out"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>
+                <span title="Robux"><i class="fa-solid fa-coins" aria-hidden="true"></i><span class="sr-only">Robux </span><span id="nav-robux"></span></span>
+                <span title="Tix"><i class="fa-solid fa-ticket" aria-hidden="true"></i><span class="sr-only">Tix </span><span id="nav-tix"></span></span>
             </div>
         </div>
         <div class="layout">
-            <div class="sidebar">
-                <div class="nav-item" data-path="/" onclick="navigateTo('/')"><i class="fa-solid fa-house"></i> Home</div>
-                <div class="nav-item" data-path="/about" onclick="navigateTo('/about')"><i class="fa-solid fa-circle-info"></i> About</div>
-                <div class="nav-item" data-path="/profile" onclick="navigateTo('/users/' + currentUser.id + '/profile')"><i class="fa-solid fa-user"></i> Profile</div>
-                <div class="nav-item"><i class="fa-solid fa-comment-dots"></i> Messages</div>
-                <div class="nav-item"><i class="fa-solid fa-user-group"></i> Friends</div>
-                <div class="nav-item" data-path="/avatar" onclick="navigateTo('/users/' + currentUser.id + '/avatar')"><i class="fa-solid fa-shirt"></i> Avatar</div>
-                <a class="nav-item" href="/studio.html"><i class="fa-solid fa-cube"></i> 3D studio</a>
-                <div class="nav-item" data-path="/inventory" onclick="navigateTo('/users/' + currentUser.id + '/inventory')"><i class="fa-solid fa-bag-shopping"></i> Inventory</div>
-                <div class="nav-item" data-path="/trade" onclick="navigateTo('/trade')"><i class="fa-solid fa-right-left"></i> Trade</div>
-                <div class="nav-item" data-path="/games" onclick="navigateTo('/games')"><i class="fa-solid fa-gamepad"></i> Games</div>
-                <div class="nav-item hidden" id="nav-admin" onclick="window.open('/admin.html', '_blank')"><i class="fa-solid fa-user-shield"></i> Admin</div>
-
-                <div class="category-header">Legal</div>
-                <div class="nav-item" data-path="/tos" onclick="navigateTo('/tos')"><i class="fa-solid fa-file-contract"></i> Terms of Service</div>
-                <div class="nav-item" data-path="/privacy" onclick="navigateTo('/privacy')"><i class="fa-solid fa-shield-halved"></i> Privacy Policy</div>
-                
-                <div id="category-sidebar" class="hidden">
-                    <div class="category-header">Category</div>
-                    <div class="cat-item active" onclick="filterCategory('All')">All Items</div>
-                    <div class="cat-item" onclick="filterCategory('Hats')">Hats</div>
-                    <div class="cat-item" onclick="filterCategory('Faces')">Faces</div>
-                    <div class="cat-item" onclick="filterCategory('Gears')">Gears</div>
-                    <div class="cat-item" onclick="filterCategory('Hair')">Hair</div>
-                    <div class="cat-item" onclick="filterCategory('Shirts')">Shirts</div>
-                    <div class="cat-item" onclick="filterCategory('Pants')">Pants</div>
-                    <div class="cat-item" onclick="filterCategory('Packages')">Packages</div>
-                </div>
-            </div>
+            <nav class="sidebar" aria-label="Main">
+                <a class="nav-item" data-path="/" href="/" onclick="navigateTo('/'); return false;"><i class="fa-solid fa-house" aria-hidden="true"></i>Home</a>
+                <a class="nav-item" data-path="/catalog" href="/catalog" onclick="navigateTo('/catalog'); return false;"><i class="fa-solid fa-store" aria-hidden="true"></i>Catalog</a>
+                <a class="nav-item" data-path="/inventory" href="/inventory" onclick="navigateTo('/inventory'); return false;"><i class="fa-solid fa-bag-shopping" aria-hidden="true"></i>Inventory</a>
+                <a class="nav-item" data-path="/trade" href="/trade" onclick="navigateTo('/trade'); return false;"><i class="fa-solid fa-right-left" aria-hidden="true"></i>Trade</a>
+                <a class="nav-item" data-path="/profile" href="/profile" onclick="navigateTo('/profile'); return false;"><i class="fa-solid fa-user" aria-hidden="true"></i>Profile</a>
+                <a class="nav-item" data-path="/settings" href="/settings" onclick="navigateTo('/settings'); return false;"><i class="fa-solid fa-gear" aria-hidden="true"></i>Settings</a>
+            </nav>
 
             <div class="content" id="main-content"></div>
         </div>
@@ -520,6 +540,18 @@
             </div>
             <div class="modal-footer">
                 <button class="btn-cancel" onclick="closeModal()">Close</button>
+            </div>
+        </div>
+        <div id="modal-item" class="modal-box hidden" role="dialog" aria-modal="true" aria-labelledby="item-modal-name">
+            <div class="modal-header"><h3>Item</h3><button class="modal-close" onclick="closeModal()" aria-label="Close">&times;</button></div>
+            <div class="modal-body item-modal-body">
+                <img id="item-modal-img" src="" alt="">
+                <h3 id="item-modal-name"></h3>
+                <p class="item-modal-meta" id="item-modal-meta"></p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-secondary" id="item-modal-sell"></button>
+                <button class="btn-primary" id="item-modal-equip"></button>
             </div>
         </div>
         <div id="modal-trade" class="modal-box hidden">
@@ -907,20 +939,28 @@
             document.getElementById('app').classList.remove('hidden');
             document.getElementById('nav-robux').innerText = currentUser.robux.toLocaleString();
             document.getElementById('nav-tix').innerText = currentUser.tix.toLocaleString();
-            const toNext = currentUser.xp_per_level - (currentUser.xp % currentUser.xp_per_level);
-            const levelChip = document.getElementById('nav-level');
-            levelChip.title = `${currentUser.xp.toLocaleString()} XP · ${toNext} XP to level ${currentUser.level + 1}. Earn 10 XP per purchase or accepted trade`;
-            levelChip.innerHTML = `Level ${currentUser.level}${currentUser.premium ? ' <span class="premium">Premium</span>' : ''}`;
-            if (currentUser.is_admin === 1) document.getElementById('nav-admin').classList.remove('hidden');
             handleRouting();
             if (!init.connected) { init.connected = true; connectRealtime(); }
         }
 
         async function handleRouting() {
-            const path = window.location.pathname, main = document.getElementById('main-content'), catSidebar = document.getElementById('category-sidebar');
-            catSidebar.classList.add('hidden');
-            const navKey = path.startsWith('/users/') ? '/' + path.split('/')[3] : (path === '/home' ? '/' : '/' + (path.split('/')[1] || ''));
-            document.querySelectorAll('.nav-item[data-path]').forEach(el => el.classList.toggle('active', el.dataset.path === navKey));
+            let path = window.location.pathname;
+            const main = document.getElementById('main-content');
+            // Short links for your own pages.
+            if (currentUser && (path === '/profile' || path === '/inventory')) {
+                path = `/users/${currentUser.id}${path}`;
+                history.replaceState({}, '', path + location.search);
+            }
+            // Highlight the sidebar item for this page; someone else's profile highlights nothing.
+            const [, first, userId, sub] = path.split('/');
+            const navKey = first === 'users' ? (Number(userId) === currentUser?.id ? '/' + sub : '')
+                : first === 'home' || !first ? '/' : ['about', 'games', 'tos', 'privacy'].includes(first) ? '/settings' : '/' + first;
+            document.querySelectorAll('.nav-item[data-path]').forEach(el => {
+                const on = el.dataset.path === navKey;
+                el.classList.toggle('active', on);
+                if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
+            });
+            main.scrollTop = 0;
 
             document.getElementById('legal-screen').classList.add('hidden');
 
@@ -931,6 +971,7 @@
 
             if (path === '/' || path === '/home') { renderHomePage(main); }
             else if (path === '/about') { renderAboutPage(main); }
+            else if (path === '/settings') { renderSettings(main); }
             else if (path === '/catalog') { renderCatalog(main, currentCatalog); }
             else if (path === '/trade') { renderTradePage(main); }
             else if (path === '/games') { renderGamesPage(main); }
@@ -977,14 +1018,14 @@
                 </div>
                 <div class="owners-list"><h3>Owners <span class="owners-count">${owners.length.toLocaleString()}</span></h3>${ownersHtml}</div>`;
             }
-            else if (path.match(/^\/users\/\d+\/inventory$/)) { catSidebar.classList.remove('hidden'); renderInventory(main, currentInventory, currentCategory); }
+            else if (path.match(/^\/users\/\d+\/inventory$/)) { renderInventory(main, currentInventory, currentCategory); }
             else if (path.match(/^\/users\/\d+\/avatar$/)) { renderAvatarEditor(main); }
             else if (path.match(/^\/users\/\d+\/profile$/)) {
                 const userId = parseInt(path.split('/')[2]);
                 const res = await fetch(`/api/user/${userId}`);
                 if (!res.ok) return main.innerHTML = `<h2 class="page-title">User not found</h2>`;
-                const u = (await res.json()).user;
-                renderProfilePage(main, u, u.id === currentUser.id);
+                const profile = await res.json();
+                renderProfilePage(main, profile.user, profile.user.id === currentUser.id, profile.inventory);
             }
         }
 
@@ -1208,76 +1249,57 @@
             container.innerHTML = html;
         }
 
-        function renderProfilePage(container, u, isOwnProfile) {
+        function renderProfilePage(container, u, isOwnProfile, inventory = []) {
             const initial = escapeHtml(String(u.username || '?').charAt(0).toUpperCase());
-            const username = escapeHtml(u.username);
             const bio = String(u.bio || '').trim();
-            const aboutText = bio
-                ? escapeHtml(bio)
-                : (isOwnProfile ? 'You have not written a bio yet.' : 'This user has not written a bio yet.');
-            const rap = Number(u.rap || 0).toLocaleString();
-
-            const friendCount = Number(u.friends || 0);
-            const followerCount = Number(u.followers || 0);
+            const wearing = inventory.filter(i => Number(i.is_wearing) === 1);
             const friendButton = {
                 friends: `<button class="btn-secondary" disabled>Friends</button>`,
                 sent: `<button class="btn-secondary" disabled>Request sent</button>`,
                 received: `<button class="btn-primary" onclick="socialAction('POST', '/api/friend/accept/${Number(u.incoming_request_id)}')">Accept friend request</button>`,
             }[u.friend_status] || `<button class="btn-primary" onclick="socialAction('POST', '/api/friend/request/${Number(u.id)}')">Add friend</button>`;
-            const socialButtons = isOwnProfile ? '' : `
-                        <div class="profile-actions">
-                            ${friendButton}
-                            <button class="btn-secondary" onclick="socialAction('${u.following ? 'DELETE' : 'POST'}', '/api/follow/${Number(u.id)}')">${u.following ? 'Unfollow' : 'Follow'}</button>
-                        </div>`;
 
             container.innerHTML = `
-            <div class="classic-profile">
-                <section class="profile-hero">
+            <h2 class="page-title">${isOwnProfile ? 'Your profile' : 'Profile'}</h2>
+            <div class="profile-grid">
+                <section class="panel profile-id" aria-label="About ${escapeHtml(u.username)}">
                     <div class="profile-avatar">${initial}</div>
-                    <div class="profile-hero-info">
+                    <div>
                         <div class="profile-name-row">
-                            <h1>${username}</h1>
+                            <h1>${escapeHtml(u.username)}</h1>
                             ${u.is_verified ? '<i class="fa-solid fa-circle-check profile-verified" title="Verified"></i>' : ''}
                             ${u.premium ? '<span class="premium-badge" title="Premium member"><i class="fa-solid fa-crown" aria-hidden="true"></i>Premium</span>' : ''}
                         </div>
-                        <div class="profile-status">${bio ? escapeHtml(bio) : 'No bio set'}</div>
-                        ${socialButtons}
-                        <div class="profile-stats" style="grid-template-columns: repeat(3, minmax(0, 1fr));">
-                            <div class="profile-stat">
-                                <div class="profile-stat-label">Friends</div>
-                                <div class="profile-stat-value">${friendCount.toLocaleString()}</div>
-                            </div>
-                            <div class="profile-stat">
-                                <div class="profile-stat-label">Followers</div>
-                                <div class="profile-stat-value">${followerCount.toLocaleString()}</div>
-                            </div>
-                            <div class="profile-stat">
-                                <div class="profile-stat-label">RAP</div>
-                                <div class="profile-stat-value">${rap}</div>
-                            </div>
-                        </div>
+                        ${isOwnProfile ? `<p class="profile-level">Level ${Number(currentUser.level)} · ${Number(currentUser.xp).toLocaleString()} XP</p>` : ''}
                     </div>
-                </section>
-
-                <div class="profile-tabs">
-                    <button class="profile-tab active">About</button>
-                </div>
-
-                <section class="profile-panel">
-                    <div class="profile-about-text">${aboutText}</div>
+                    ${isOwnProfile ? '' : `<div class="profile-actions" style="margin: 0;">${friendButton}
+                        <button class="btn-secondary" onclick="socialAction('${u.following ? 'DELETE' : 'POST'}', '/api/follow/${Number(u.id)}')">${u.following ? 'Unfollow' : 'Follow'}</button></div>`}
+                    <p class="profile-bio ${bio ? '' : 'empty'}">${bio ? escapeHtml(bio) : (isOwnProfile ? "You haven't written a bio yet" : 'No bio yet')}</p>
                     ${isOwnProfile ? `
-                    <div class="profile-bio-edit">
-                        <input type="text" id="new-bio-input" maxlength="160" placeholder="Update your status..." value="${escapeHtml(bio)}">
-                        <button onclick="saveBio()">Save Bio</button>
-                    </div>` : ''}
-                    <div class="profile-about-footer">
-                        <div class="profile-social">
-                            <a href="https://discord.com" target="_blank" rel="noopener noreferrer" title="Discord"><i class="fa-brands fa-discord"></i></a>
-                            <a href="https://github.com/Qrdz0" target="_blank" rel="noopener noreferrer" title="GitHub"><i class="fa-brands fa-github"></i></a>
-                            <a href="https://www.roblox.com" target="_blank" rel="noopener noreferrer" title="Roblox"><i class="fa-solid fa-gamepad"></i></a>
-                        </div>
-                    </div>
+                    <form class="profile-bio-edit" style="width: 100%; margin: 0;" onsubmit="saveBio(); return false;">
+                        <input type="text" id="new-bio-input" maxlength="160" placeholder="Write a short bio" aria-label="Bio" value="${escapeHtml(bio)}">
+                        <button type="submit">Save</button>
+                    </form>` : ''}
                 </section>
+
+                <div>
+                    <section class="panel" aria-label="Stats">
+                        <div class="stat-row">
+                            <div><div class="stat-label">Friends</div><div class="stat-value">${Number(u.friends || 0).toLocaleString()}</div></div>
+                            <div><div class="stat-label">Followers</div><div class="stat-value">${Number(u.followers || 0).toLocaleString()}</div></div>
+                            <div><div class="stat-label">RAP</div><div class="stat-value">${Number(u.rap || 0).toLocaleString()}</div></div>
+                        </div>
+                    </section>
+                    <section class="panel" aria-labelledby="wearing-title">
+                        <div class="panel-head">
+                            <h3 class="section-title" id="wearing-title">Currently wearing</h3>
+                            ${isOwnProfile ? `<a class="text-link" href="/users/${Number(u.id)}/avatar" onclick="navigateTo(this.getAttribute('href')); return false;">Edit avatar</a>` : ''}
+                        </div>
+                        ${wearing.length ? `<div class="wearing-grid">${wearing.map(i => `
+                            <figure><img src="${escapeHtml(i.asset_image)}" alt=""><figcaption title="${escapeHtml(i.custom_name)}">${escapeHtml(i.custom_name)}</figcaption></figure>`).join('')}</div>`
+                            : '<p class="empty">Nothing equipped</p>'}
+                    </section>
+                </div>
             </div>`;
         }
 
@@ -1390,6 +1412,8 @@
             handleRouting();
         }
 
+        const itemCountLabel = n => `${n.toLocaleString()} item${n === 1 ? '' : 's'}`;
+
         function catalogCard(item) {
             const href = `/catalog/${Number(item.id)}/${slugify(item.custom_name)}`;
             const tag = item.copies_left <= 0 ? '<span class="item-tag out">Sold out</span>'
@@ -1414,7 +1438,7 @@
             container.innerHTML = `
                 <div class="catalog-head page-title">
                     <h2>Catalog</h2>
-                    <span class="item-meta">${q ? `${shown.length.toLocaleString()} result${shown.length === 1 ? '' : 's'} for “${escapeHtml(q)}”` : `${items.length.toLocaleString()} items`}</span>
+                    <span class="item-meta">${q ? `${shown.length.toLocaleString()} result${shown.length === 1 ? '' : 's'} for “${escapeHtml(q)}”` : itemCountLabel(items.length)}</span>
                 </div>
                 ${shown.length ? `<div class="catalog-grid">${shown.map(catalogCard).join('')}</div>`
                     : `<p class="page-title empty" style="font-size: 14px;">No items match “${escapeHtml(q)}”</p>`}`;
@@ -1427,29 +1451,106 @@
             handleRouting();
         }
 
-        function renderInventory(container, items, category) {
-            let filtered = category !== 'All' ? items.filter(i => i.category === category) : items;
-            container.innerHTML = `<h2 class="page-title">Inventory</h2><div class="grid">${filtered.length === 0 ? '<p class="empty">No items in this category</p>' : filtered.map(item => `
-                <div class="item-card" style="cursor: default;">
-                    <img src="${escapeHtml(item.asset_image)}" alt="">
-                    <p class="item-name" title="${escapeHtml(item.custom_name)}">${escapeHtml(item.custom_name)}</p>
-                    ${item.serial_number > 0 ? `<p><span class="serial">#${item.serial_number}</span></p>` : ''}
-                    <button class="sell-btn" onclick="sellItem(${item.id})">Sell for R$ ${item.price.toLocaleString()}</button>
-                </div>
-            `).join('')}</div>`;
-        }
+        const INVENTORY_CATEGORIES = ['All', 'Hats', 'Faces', 'Gears', 'Hair', 'Shirts', 'Pants', 'Packages'];
 
-        async function sellItem(itemId) {
-            if (!confirm("Sell this item?")) return;
-            const res = await fetch('/api/sell-item', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ itemId }) });
-            if ((await res.json()).success) init(); else alert("Could not sell this item");
+        // Uniform grid; equip and sell happen in the item modal, not on the card.
+        function renderInventory(container, items, category) {
+            const filtered = category !== 'All' ? items.filter(i => i.category === category) : items;
+            container.innerHTML = `
+                <div class="catalog-head page-title"><h2>Inventory</h2><span class="item-meta">${itemCountLabel(items.length)}</span></div>
+                <div class="chips" role="group" aria-label="Filter by category">${INVENTORY_CATEGORIES.map(c =>
+                    `<button class="chip" aria-pressed="${c === category}" onclick="filterCategory('${c}')">${c === 'All' ? 'All items' : c}</button>`).join('')}</div>
+                ${filtered.length ? `<div class="catalog-grid">${filtered.map(item => `
+                    <button class="catalog-card" onclick="openItemModal(${Number(item.id)})">
+                        <div class="catalog-thumb"><img src="${escapeHtml(item.asset_image)}" alt="" loading="lazy"></div>
+                        <div class="catalog-info">
+                            <p class="item-name" title="${escapeHtml(item.custom_name)}">${escapeHtml(item.custom_name)}</p>
+                            <p class="item-meta">${Number(item.is_wearing) === 1 ? 'Wearing' : escapeHtml(item.category)}${item.serial_number > 0 ? ` · <span class="serial">#${Number(item.serial_number)}</span>` : ''}</p>
+                        </div>
+                    </button>`).join('')}</div>`
+                : `<p class="page-title empty" style="font-size: var(--fs-body); font-weight: 400;">${items.length ? 'Nothing in this category' : 'You don\'t own any items yet'}</p>`}`;
         }
 
         function filterCategory(cat) {
             currentCategory = cat;
-            document.querySelectorAll('.cat-item').forEach(el => el.classList.remove('active'));
-            event.target.classList.add('active');
             renderInventory(document.getElementById('main-content'), currentInventory, currentCategory);
+        }
+
+        async function postJson(url, body) {
+            const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) throw new Error(data.error || 'Something went wrong');
+            return data;
+        }
+
+        function openItemModal(itemId) {
+            const item = currentInventory.find(i => Number(i.id) === itemId);
+            if (!item) return;
+            const wearing = Number(item.is_wearing) === 1;
+            document.getElementById('item-modal-img').src = item.asset_image;
+            document.getElementById('item-modal-name').textContent = item.custom_name;
+            document.getElementById('item-modal-meta').textContent = [item.category, item.serial_number > 0 ? `Serial #${item.serial_number}` : '', wearing ? 'Wearing' : ''].filter(Boolean).join(' · ');
+            const equip = document.getElementById('item-modal-equip');
+            const sell = document.getElementById('item-modal-sell');
+            equip.textContent = wearing ? 'Take off' : 'Equip';
+            sell.textContent = `Sell for R$ ${Number(item.price).toLocaleString()}`;
+            equip.onclick = () => itemAction(() => postJson('/api/equip-item', { itemId, equip: wearing ? 0 : 1 }), wearing ? 'Item taken off' : 'Item equipped');
+            sell.onclick = () => {
+                if (!confirm(`Sell ${item.custom_name}? This can't be undone.`)) return;
+                itemAction(async () => showToast(`Sold for R$ ${(await postJson('/api/sell-item', { itemId })).payout.toLocaleString()}`));
+            };
+            document.getElementById('modal-item').classList.remove('hidden');
+            document.getElementById('modal-overlay').classList.add('active');
+            equip.focus();
+        }
+
+        // Runs an equip/sell request, then reloads the user so balances and the grid are current.
+        async function itemAction(request, doneText) {
+            const buttons = document.querySelectorAll('#modal-item .modal-footer button');
+            buttons.forEach(b => { b.disabled = true; });
+            try {
+                await request();
+                if (doneText) showToast(doneText);
+                closeModal();
+                await init();
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                buttons.forEach(b => { b.disabled = false; });
+            }
+        }
+
+        function renderSettings(container) {
+            const row = (icon, label, href, extra = '') =>
+                `<a class="settings-row" href="${href}" ${href.startsWith('/') && !href.endsWith('.html') ? `onclick="navigateTo('${href}'); return false;"` : ''}><i class="fa-solid ${icon}" aria-hidden="true"></i>${label}${extra}</a>`;
+            container.innerHTML = `
+                <h2 class="page-title" style="max-width: 720px;">Settings</h2>
+                <div class="settings">
+                    <section><h3 class="section-title">Your avatar</h3>
+                        <div class="settings-group">
+                            ${row('fa-shirt', 'Edit avatar', `/users/${currentUser.id}/avatar`)}
+                            ${row('fa-cube', '3D avatar studio', '/studio.html')}
+                        </div>
+                    </section>
+                    <section><h3 class="section-title">Explore</h3>
+                        <div class="settings-group">
+                            ${row('fa-gamepad', 'Games', '/games')}
+                            ${row('fa-circle-info', 'About Moneyium', '/about')}
+                            ${currentUser.is_admin === 1 ? row('fa-user-shield', 'Admin panel', '/admin.html', '<small>Opens the dashboard</small>') : ''}
+                        </div>
+                    </section>
+                    <section><h3 class="section-title">Legal</h3>
+                        <div class="settings-group">
+                            ${row('fa-file-contract', 'Terms of Service', '/tos')}
+                            ${row('fa-shield-halved', 'Privacy Policy', '/privacy')}
+                        </div>
+                    </section>
+                    <section>
+                        <div class="settings-group">
+                            <button class="settings-row danger" onclick="logout()"><i class="fa-solid fa-arrow-right-from-bracket" aria-hidden="true"></i>Log out</button>
+                        </div>
+                    </section>
+                </div>`;
         }
 
         function openBuyModal(itemId) {
@@ -1473,6 +1574,7 @@
             document.getElementById('modal-buy').classList.add('hidden');
             document.getElementById('modal-insufficient').classList.add('hidden');
             document.getElementById('modal-trade').classList.add('hidden');
+            document.getElementById('modal-item').classList.add('hidden');
             currentItemToBuy = null;
             selectedTradeItems = [];
         }
