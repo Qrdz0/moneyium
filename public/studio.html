@@ -6,10 +6,11 @@
     <title>Avatar studio · Moneyium</title>
     <style>
         :root {
-            --bg-0: #0f0f10; --bg: #141415; --card: #19191b; --raised: #232325;
-            --line: rgba(237, 237, 237, 0.08); --line-strong: rgba(237, 237, 237, 0.14);
-            --text: #ededed; --text-2: #a1a1a6; --text-3: #85858b;
-            --primary: #f9a825; --primary-ink: #1a1206; --neg: #e5484d;
+            --bg-0: #0c0e13; --bg: #111318; --card: #1a1d24; --raised: #222631;
+            --line: #2a2e39; --line-strong: #363b48;
+            --text: #ffffff; --text-2: #94a3b8; --text-3: #94a3b8;
+            --primary: #22d3ee; --primary-hover: #67e8f9; --primary-ink: #04232b; --primary-soft: rgba(34, 211, 238, 0.14);
+            --ghost-hover: rgba(255, 255, 255, 0.05); --pos: #4ade80; --neg: #f87171;
             --ease: cubic-bezier(0.22, 1, 0.36, 1);
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -29,7 +30,7 @@
         main { flex: 1; display: grid; gap: 16px; padding: 16px; }
         .stage { position: relative; min-height: 360px; height: 60vh; background: var(--card); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
         .stage canvas { display: block; }
-        .stage-note { position: absolute; left: 16px; right: 16px; bottom: 12px; text-align: center; color: var(--text-3); font-size: 12px; pointer-events: none; }
+        .stage-note { position: absolute; left: 16px; right: 16px; bottom: 12px; text-align: center; color: var(--text-3); font-size: 13px; pointer-events: none; }
         .stage-error { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--text-2); }
 
         aside { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; min-height: 0; }
@@ -38,12 +39,12 @@
         .inventory { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; overflow-y: auto; align-content: start; }
         .item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 120px; padding: 8px; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; text-align: center; transition: border-color 150ms var(--ease), background-color 150ms var(--ease); }
         .item:hover { border-color: var(--line-strong); }
-        .item[aria-pressed="true"] { border-color: var(--primary); background: #2a2620; }
-        .item[aria-pressed="true"]::after { content: "On"; position: absolute; top: 6px; right: 6px; font-size: 11px; line-height: 16px; padding: 0 6px; border-radius: 4px; background: var(--primary); color: var(--primary-ink); font-weight: 500; }
+        .item[aria-pressed="true"] { border-color: var(--primary); background: var(--primary-soft); }
+        .item[aria-pressed="true"]::after { content: "On"; position: absolute; top: 6px; right: 6px; font-size: 13px; line-height: 16px; padding: 0 6px; border-radius: 4px; background: var(--primary); color: var(--primary-ink); font-weight: 500; }
         .item:disabled { opacity: 0.6; cursor: progress; }
         .item img { width: 64px; height: 64px; object-fit: contain; }
-        .item-name { width: 100%; font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-        .item-cat { font-size: 11px; color: var(--text-3); }
+        .item-name { width: 100%; font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .item-cat { font-size: 13px; color: var(--text-3); }
         .empty { color: var(--text-3); }
         .empty a { color: var(--text); }
         .status { min-height: 20px; margin-top: 12px; font-size: 13px; color: var(--neg); }
