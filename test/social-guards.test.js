@@ -6,6 +6,14 @@ const { registerAndLogin } = require('./helpers/auth');
 beforeEach(async () => { await resetDatabase(); });
 
 describe('social guards', () => {
+  it('profiles count followers and following separately', async () => {
+    const { agent: a, id: aId } = await registerAndLogin(app);
+    const { id: bId } = await registerAndLogin(app);
+    await a.post(`/api/follow/${bId}`).expect(200);
+    expect((await a.get(`/api/user/${aId}`)).body.user).toMatchObject({ followers: 0, following_count: 1 });
+    expect((await a.get(`/api/user/${bId}`)).body.user).toMatchObject({ followers: 1, following_count: 0 });
+  });
+
   it('only the receiver can accept a friend request', async () => {
     const { agent: a } = await registerAndLogin(app);
     const { id: bId } = await registerAndLogin(app);

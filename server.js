@@ -371,6 +371,7 @@ app.get('/api/user/:id', authenticate, async (req, res, next) => {
     const social = await dbGet(
       `SELECT
          (SELECT COUNT(*) FROM follows WHERE followee_id = $id) AS followers,
+         (SELECT COUNT(*) FROM follows WHERE follower_id = $id) AS following_count,
          (SELECT COUNT(*) FROM friend_requests WHERE status = 'accepted' AND (sender_id = $id OR receiver_id = $id)) AS friends,
          EXISTS(SELECT 1 FROM follows WHERE follower_id = $me AND followee_id = $id) AS following,
          (SELECT CASE WHEN status = 'accepted' THEN 'friends'
