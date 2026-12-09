@@ -95,8 +95,12 @@ button:disabled { opacity: 0.5; cursor: not-allowed; }
 .nav-item { min-height: 40px; padding: 0 16px; display: flex; align-items: center; gap: 12px; color: var(--text); text-decoration: none; transition: background-color 100ms var(--ease); }
 .nav-item:hover { background: var(--hover); }
 .nav-item.active { background: var(--raised); font-weight: 700; box-shadow: inset 3px 0 0 var(--primary); }
-.nav-item i { width: 18px; text-align: center; font-size: 15px; color: var(--text-2); }
-.nav-item.active i { color: var(--primary); }
+/* Thin outline icons: dark by default, each with its own color when hovered or selected. */
+.nav-item svg { width: 22px; height: 22px; flex-shrink: 0; fill: none; stroke: var(--text); stroke-width: 1.8; transition: stroke 100ms var(--ease); }
+.nav-item:hover svg, .nav-item.active svg { stroke: var(--icon, var(--primary)); }
+.nav-home { --icon: var(--robux); }
+.nav-inventory { --icon: var(--robux); }
+.nav-profile, .nav-avatar { --icon: #c25e00; }
 
 .content { flex: 1; min-width: 0; padding: 32px 32px 64px; overflow-y: auto; display: flex; flex-direction: column; align-items: center; }
 
